@@ -21,10 +21,11 @@ import { useCurrencyFormat, useCurrencyCode, stripAmountZeros } from '@/hooks/us
 import { useDateFormat } from '@/hooks/useDateFormat'
 import type { Expense, Category, PaymentMethod, MonthlyBudget } from '@/types/finance'
 import { cn } from '@/lib/utils'
+import { amountSchema } from '@/lib/validation'
 
 const schema = z.object({
   description: z.string().optional(),
-  amount: z.string().regex(/^\d+(\.\d{1,2})?$/, 'Enter a valid amount'),
+  amount: amountSchema,
   spentDate: z.string().min(1, 'Date is required'),
   paymentMethod: z.enum(['cash', 'card', 'bank_transfer', 'other']),
   categoryId: z.string().optional(),

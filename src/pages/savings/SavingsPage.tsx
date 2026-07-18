@@ -21,6 +21,7 @@ import { api } from '@/services/api'
 import { useMonthStore } from '@/store/month.store'
 import { useCurrencyFormat, useCurrencyCode, stripAmountZeros } from '@/hooks/useCurrencyFormat'
 import { useDateFormat } from '@/hooks/useDateFormat'
+import { amountSchema } from '@/lib/validation'
 
 interface SavingGoal {
   id: string
@@ -48,13 +49,11 @@ interface PersonalGoal {
   status: string
 }
 
-const amountRegex = /^\d+(\.\d{1,2})?$/
-
 const schema = z.object({
   personalGoalId: z.string().optional(),
   name: z.string().min(1, 'Name is required').max(100),
   description: z.string().optional(),
-  targetAmount: z.string().regex(amountRegex, 'Enter a valid amount'),
+  targetAmount: amountSchema,
   deadline: z.string().optional(),
   status: z.enum(['active', 'completed', 'paused', 'cancelled']),
 })
@@ -62,7 +61,7 @@ type FormData = z.infer<typeof schema>
 
 const depositSchema = z.object({
   type: z.enum(['deposit', 'withdrawal']),
-  amount: z.string().regex(amountRegex, 'Enter a valid amount'),
+  amount: amountSchema,
   description: z.string().optional(),
   depositDate: z.string().optional(),
 })

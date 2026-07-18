@@ -21,6 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { api } from '@/services/api'
 import { useMonthStore } from '@/store/month.store'
 import { useCurrencyFormat, useCurrencyCode, stripAmountZeros } from '@/hooks/useCurrencyFormat'
+import { optionalAmountSchema } from '@/lib/validation'
 
 interface Investment {
   id: string
@@ -59,13 +60,11 @@ interface LifeArea {
   color: string | null
 }
 
-const amountRegex = /^\d+(\.\d{1,2})?$/
-
 const schema = z.object({
   name: z.string().min(1, 'Name is required').max(150),
   description: z.string().optional(),
-  plannedBudget: z.string().regex(amountRegex, 'Enter a valid amount').optional().or(z.literal('')),
-  expectedReturn: z.string().regex(amountRegex, 'Enter a valid amount').optional().or(z.literal('')),
+  plannedBudget: optionalAmountSchema,
+  expectedReturn: optionalAmountSchema,
   status: z.enum(['active', 'completed', 'paused', 'cancelled']),
   startDate: z.string().optional(),
   targetDate: z.string().optional(),
@@ -76,7 +75,7 @@ type FormData = z.infer<typeof schema>
 
 const entrySchema = z.object({
   entryType: z.enum(['contribution', 'expense', 'return', 'note']),
-  amount: z.string().regex(amountRegex, 'Enter a valid amount').optional().or(z.literal('')),
+  amount: optionalAmountSchema,
   description: z.string().optional(),
 })
 type EntryForm = z.infer<typeof entrySchema>

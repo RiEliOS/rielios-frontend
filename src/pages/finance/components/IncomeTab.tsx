@@ -20,10 +20,11 @@ import { useMonthStore } from '@/store/month.store'
 import { useCurrencyFormat, useCurrencyCode, stripAmountZeros } from '@/hooks/useCurrencyFormat'
 import { useDateFormat } from '@/hooks/useDateFormat'
 import type { Income, Category } from '@/types/finance'
+import { amountSchema } from '@/lib/validation'
 
 const schema = z.object({
   sourceName: z.string().min(1, 'Source name is required'),
-  amount: z.string().regex(/^\d+(\.\d{1,2})?$/, 'Enter a valid amount'),
+  amount: amountSchema,
   receivedDate: z.string().min(1, 'Date is required'),
   categoryId: z.string().optional(),
   note: z.string().optional(),

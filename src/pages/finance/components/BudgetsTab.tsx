@@ -18,6 +18,7 @@ import { useCurrencyFormat, useCurrencyCode, stripAmountZeros } from '@/hooks/us
 import { useMonthStore } from '@/store/month.store'
 import type { Category } from '@/types/finance'
 import { cn } from '@/lib/utils'
+import { amountSchema } from '@/lib/validation'
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -26,7 +27,7 @@ const MONTHS = [
 
 const schema = z.object({
   categoryId: z.string(),
-  plannedBudget: z.string().regex(/^\d+(\.\d{1,2})?$/, 'Enter a valid amount'),
+  plannedBudget: amountSchema,
   month: z.coerce.number().min(1).max(12),
   year: z.coerce.number().min(2000).max(2100),
 })

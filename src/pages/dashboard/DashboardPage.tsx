@@ -27,17 +27,18 @@ import { useMonthStore } from '@/store/month.store'
 import { useCurrencyFormat, useCurrencyCode } from '@/hooks/useCurrencyFormat'
 import { useDateFormat } from '@/hooks/useDateFormat'
 import { cn } from '@/lib/utils'
+import { amountSchema } from '@/lib/validation'
 
 const incomeSchema = z.object({
   sourceName: z.string().min(1, 'Required'),
-  amount: z.string().regex(/^\d+(\.\d{1,2})?$/, 'Enter a valid amount'),
+  amount: amountSchema,
   receivedDate: z.string().min(1, 'Required'),
 })
 type IncomeForm = z.infer<typeof incomeSchema>
 
 const expenseSchema = z.object({
   description: z.string().min(1, 'Required'),
-  amount: z.string().regex(/^\d+(\.\d{1,2})?$/, 'Enter a valid amount'),
+  amount: amountSchema,
   spentDate: z.string().min(1, 'Required'),
 })
 type ExpenseForm = z.infer<typeof expenseSchema>
