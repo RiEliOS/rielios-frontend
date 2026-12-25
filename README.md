@@ -2,8 +2,6 @@
 
 <div align="center">
 
-<img src="./public/logo.png" alt="RiEliOS Logo" width="120" />
-
 # RiEliOS
 
 ### Personal Life & Finance Operating System
@@ -47,16 +45,15 @@ Instead of juggling multiple disconnected apps, RiEliOS gives you one centralize
 ### UI & Components
 | Package | Purpose |
 |---------|---------|
-| Radix UI (accordion, avatar, checkbox, dialog, dropdown-menu, label, popover, progress, radio-group, scroll-area, select, separator, slot, switch, tabs, toast, tooltip) | Headless UI primitives |
+| Radix UI (avatar, dialog, dropdown-menu, label, popover, progress, select, separator, slot, tabs, tooltip) | Headless UI primitives |
 | Lucide React | Icon library |
-| Framer Motion | Animations |
 | class-variance-authority | Component variant management |
 | clsx + tailwind-merge | Class merging utilities |
 
 ### State & Data
 | Package | Purpose |
 |---------|---------|
-| Zustand 5 | Global auth state |
+| Zustand 5 | Signed-in user and selected month |
 | TanStack Query 5 | Server state, caching & mutations |
 | Axios | HTTP client |
 
@@ -81,62 +78,66 @@ Instead of juggling multiple disconnected apps, RiEliOS gives you one centralize
 rielios-frontend/
 │
 ├── public/
-│   ├── logo.png
-│   └── favicon.ico
+│   └── sitemap.xml
 │
 ├── src/
+│   ├── assets/                      # Navigation and dashboard icons
+│   │
 │   ├── components/
 │   │   ├── layout/
+│   │   │   ├── AppLayout.tsx        # App shell, loads the user and theme
+│   │   │   ├── Navbar.tsx           # Search, month picker, quick add, user menu
 │   │   │   ├── Sidebar.tsx          # Navigation sidebar
-│   │   │   ├── Layout.tsx           # App shell wrapper
-│   │   │   └── ProtectedRoute.tsx   # Auth guard
+│   │   │   ├── ProtectedRoute.tsx   # Auth guard
+│   │   │   ├── PublicLayout.tsx     # Marketing pages shell
+│   │   │   └── PublicNavbar.tsx
 │   │   └── ui/                      # shadcn/Radix UI components
-│   │       ├── button.tsx
-│   │       ├── input.tsx
-│   │       ├── label.tsx
-│   │       ├── textarea.tsx
-│   │       ├── dialog.tsx
-│   │       ├── select.tsx
-│   │       ├── tabs.tsx
-│   │       ├── progress.tsx
+│   │       ├── confirm-dialog.tsx   # Shared delete confirmation dialog
 │   │       ├── empty-state.tsx      # Shared empty state component
-│   │       └── confirm-dialog.tsx   # Shared delete confirmation dialog
+│   │       ├── password-input.tsx   # Password field with show/hide toggle
+│   │       └── ...                  # button, card, dialog, input, select, tabs, etc.
 │   │
 │   ├── pages/
+│   │   ├── landing/                 # Landing, About, Pricing, Contact
 │   │   ├── auth/                    # Login, Register, Forgot/Reset password
-│   │   ├── dashboard/               # DashboardPage — KPIs, panels, quick-add
+│   │   ├── dashboard/               # DashboardPage — KPIs, panels, quick add
 │   │   ├── finance/
 │   │   │   ├── FinancePage.tsx      # Tabs shell
-│   │   │   └── components/
-│   │   │       ├── IncomeTab.tsx
-│   │   │       ├── ExpensesTab.tsx
-│   │   │       ├── BudgetsTab.tsx
-│   │   │       └── CategoriesTab.tsx
-│   │   ├── savings/                 # SavingsPage
-│   │   ├── goals/                   # GoalsPage
-│   │   ├── investments/             # InvestmentsPage + entries panel
+│   │   │   └── components/          # Income, Expenses, Budgets, Categories tabs
+│   │   ├── goals/                   # TargetsPage
+│   │   ├── savings/                 # SavingsPage + deposits
+│   │   ├── investments/             # InvestmentsPage + entries
 │   │   ├── life-areas/              # LifeAreasPage
 │   │   ├── reports/                 # ReportsPage — analytics panels
-│   │   ├── settings/                # SettingsPage — profile & preferences
-│   │   └── landing/                 # About/landing pages
+│   │   └── settings/                # SettingsPage — profile, preferences, password
+│   │
+│   ├── hooks/
+│   │   ├── useAuth.ts               # Login, register, logout, current user
+│   │   ├── useCurrencyFormat.ts     # Formats amounts in the user's currency
+│   │   └── useDateFormat.ts         # Formats dates in the user's timezone
 │   │
 │   ├── services/
-│   │   ├── api.ts                   # Axios instance
+│   │   ├── api.ts                   # Axios instance, redirects expired sessions to login
+│   │   ├── auth.service.ts          # Auth API helpers
 │   │   └── finance.service.ts       # Finance API helpers
 │   │
 │   ├── store/
-│   │   └── auth.store.ts            # Zustand auth store
+│   │   ├── auth.store.ts            # Signed-in user
+│   │   └── month.store.ts           # Selected month
 │   │
-│   ├── types/
-│   │   └── finance.ts               # Shared TypeScript types
+│   ├── types/                       # Shared TypeScript types
 │   │
 │   ├── lib/
-│   │   └── utils.ts                 # cn() helper
+│   │   ├── utils.ts                 # cn() helper
+│   │   └── validation.ts            # Amount field validation
 │   │
-│   ├── App.tsx
+│   ├── App.tsx                      # Routes
+│   ├── index.css                    # Tailwind and theme
 │   └── main.tsx
 │
+├── index.html
 ├── package.json
+├── vercel.json
 ├── vite.config.ts
 └── tsconfig.json
 ```
@@ -147,18 +148,24 @@ rielios-frontend/
 
 | Route | Page | Description |
 |-------|------|-------------|
+| `/` | LandingPage | Marketing home page |
+| `/about` | AboutPage | About RiEliOS |
+| `/pricing` | PricingPage | Pricing |
+| `/contact` | ContactPage | Contact form (display only: messages are not sent yet) |
 | `/login` | LoginPage | Email + password login |
 | `/register` | RegisterPage | New account creation |
 | `/forgot-password` | ForgotPasswordPage | Request password reset email |
 | `/reset-password` | ResetPasswordPage | Set new password via token |
 | `/dashboard` | DashboardPage | KPI overview, panels, recent transactions, quick add |
 | `/finance` | FinancePage | Tabbed: Income · Expenses · Budgets · Categories |
-| `/savings` | SavingsPage | Savings goals with progress tracking |
-| `/goals` | GoalsPage | Personal goals with linked savings & investments |
+| `/targets` | TargetsPage | Personal goals with linked savings & investments |
+| `/savings` | SavingsPage | Savings goals with deposits and withdrawals |
 | `/investments` | InvestmentsPage | Investment tracking with entries log |
-| `/life-areas` | LifeAreasPage | Life area organization |
-| `/reports` | ReportsPage | Finance, goals, investments & budget analytics |
+| `/life-areas` | LifeAreasPage | Life area organization (shown as "Life Aspects") |
+| `/reports` | ReportsPage | Finance, goals, savings, investments, life area & budget analytics |
 | `/settings` | SettingsPage | Profile, preferences & account management |
+
+Routes from `/dashboard` down need a login. Unknown routes redirect to `/`.
 
 ---
 
@@ -166,29 +173,30 @@ rielios-frontend/
 
 ### Authentication ✅
 - Registration, login, forgot password, password reset
-- JWT token storage and session persistence
+- Session kept in an httpOnly cookie set by the backend
 - Protected routes with auth guard
 
+### Month picker ✅
+- One selected month in the top bar drives the dashboard, finance pages and reports
+
 ### Dashboard ✅
-- KPI cards: Net Flow, Income, Expenses, Available Cash (current month)
+- KPI cards for the selected month
 - Savings Goals panel with overall + per-goal progress bars
 - Investments panel: budget vs contributed vs returned
-- Personal Goals panel with priority badges and progress
+- Targets panel with priority and progress
 - Budget Health panel with per-category spend bars (red if over)
 - Recent Transactions list (income + expenses, chronological)
 - **Quick Add** buttons — add income or expense directly from the dashboard without navigating away
 
 ### Finance — Income ✅
 - Log income entries: source name, amount, date, optional category & note
-- Month filter (native date picker) + text search
-- Period total badge ("This Period" / "All Time")
+- Shows entries for the selected month
 - Human-readable date formatting (e.g. "May 19, 2026")
 - Edit and delete with confirmation dialog
 
 ### Finance — Expenses ✅
 - Log expenses: description, amount, date, optional category, payment method & note
-- Month filter + text search
-- Period total badge
+- Shows entries for the selected month
 - Budget hint — shows remaining budget for the selected category when adding
 - Human-readable date formatting
 - Edit and delete with confirmation dialog
@@ -196,8 +204,6 @@ rielios-frontend/
 ### Finance — Budgets ✅
 - Set monthly spending limits per expense category
 - Real-time progress bars with color coding (green → amber at 80% → red when over)
-- Over-budget alert banner with total overage and affected categories
-- "All budgets on track" green banner when all are within limits
 - Edit and delete with confirmation dialog
 
 ### Finance — Categories ✅
@@ -207,13 +213,14 @@ rielios-frontend/
 - Edit and delete with confirmation dialog
 
 ### Savings Goals ✅
-- Create savings goals with name, target amount, saved amount, deadline, status
+- Create savings goals with name, target amount, deadline, status
+- Record deposits and withdrawals; the saved amount is calculated from them
 - Link to a Personal Goal
 - Progress bar per goal, total saved vs total target summary stats
 - Status: active, completed, paused, cancelled
 - Edit and delete with confirmation dialog
 
-### Personal Goals ✅
+### Personal Goals (My Targets) ✅
 - Create goals with title, description, priority (low/medium/high), target date, life area
 - Status management: active, completed, paused, cancelled
 - Priority and status badges with color coding
@@ -227,25 +234,27 @@ rielios-frontend/
 - Link to Personal Goal and Life Area
 - Budget usage progress bar (red if over budget)
 - Contributed vs Returned metrics with color-coded comparison
-- **Entries panel** — log contributions, returns, and notes with a timestamped history
-- Show/hide history toggle with summary stats (contributed total, returned total, net P&L)
+- **Entries panel** — log contributions, expenses, returns, and notes with a timestamped history
+- **Close an investment** — records the realized gain or loss
 - Edit and delete with confirmation dialog
 
-### Life Areas ✅
+### Life Areas (Life Aspects) ✅
 - Define life pillars (Health, Career, Finance, etc.) with emoji picker and description
 - Used as a linking dimension across Goals and Investments
 - Edit and delete with confirmation dialog
 
 ### Reports ✅
-- Finance summary: all-time income, expenses, invested, net balance, available cash
-- Top expense categories with relative progress bars
+- Follows the selected month
+- Finance summary: income, expenses, investments, savings, net balance, available cash
 - Goals summary: total count, breakdown by status
-- Investments summary: budget usage, contributed vs returned, expected vs actual P&L, performance labels
-- Budget performance: planned vs spent per category across all periods, variance totals
+- Savings summary: deposits, withdrawals, progress toward targets
+- Investments summary: budget usage, contributed vs returned, realized and unrealized P&L
+- Life areas: linked goals and investments
+- Budget performance: planned vs spent per category
 
 ### Settings ✅
-- Profile: full name, phone, avatar URL
-- Preferences: currency, timezone, theme
+- Profile: full name, phone, avatar upload
+- Preferences: currency, timezone, theme (light, dark, system)
 - Account: change password
 
 ---
@@ -292,6 +301,7 @@ Supabase PostgreSQL
 git clone https://github.com/RiEliOS/rielios-frontend.git
 cd rielios-frontend
 pnpm install
+cp .env.example .env
 ```
 
 ---
@@ -333,10 +343,12 @@ Frontend is deployed on **Vercel**.
 
 **Production:** [https://os.rielitech.com](https://os.rielitech.com)
 
-Cloudflare DNS:
+DNS (managed in Vercel):
 | Type | Name | Target |
 |------|------|--------|
 | CNAME | os | Vercel Target |
+
+`vercel.json` sends every path to `index.html` so client-side routes work on reload.
 
 ---
 
@@ -358,22 +370,22 @@ Cloudflare DNS:
 
 ### Phase 2 — Finance ✅ Complete
 - Income, expenses, budgets, categories
-- Month filtering, search, period totals, budget hints
+- Month filtering, budget hints
 
 ### Phase 3 — Savings ✅ Complete
-- Savings goals with progress tracking, deadlines, status, linked personal goals
+- Savings goals with deposits, progress tracking, deadlines, status, linked personal goals
 
 ### Phase 4 — Goals ✅ Complete
 - Personal goals with priority, status, linked savings and investments, life area linking
 
 ### Phase 5 — Investments ✅ Complete
-- Investment tracking, budget vs contributed vs returned, entries log with P&L
+- Investment tracking, budget vs contributed vs returned, entries log, closing with realized P&L
 
 ### Phase 6 — Life Areas ✅ Complete
 - Life area definition with emoji picker, linked to goals and investments
 
 ### Phase 7 — Reports ✅ Complete
-- Finance, goals, investments, and budget analytics panels
+- Finance, goals, savings, investments, life area, and budget analytics panels
 
 ### Phase 8 — Dashboard & UX Polish ✅ Complete
 - Real-time KPI cards, linked panels, recent transactions
@@ -397,7 +409,6 @@ Cloudflare DNS:
 ### Phase 11 — Advanced Analytics 📋 Planned
 - Income/expense trend charts (bar, line)
 - Category filter on income/expense lists
-- Savings contribution shortcut
 - Goal progress inline update
 - CSV export
 
