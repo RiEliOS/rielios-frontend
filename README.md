@@ -81,26 +81,26 @@ rielios-frontend/
 │   └── sitemap.xml
 │
 ├── src/
-│   ├── assets/                      # Navigation and dashboard icons
+│   ├── assets/                      # Module icons, and fonts/ (self-hosted, with their licence)
 │   │
 │   ├── components/
+│   │   ├── kit/                     # Design system: buttons, cards, fields, modal, pills, meters, states
+│   │   ├── records/                 # Add/edit dialog and forms for expense, income, saving, investment, target
 │   │   ├── layout/
 │   │   │   ├── AppLayout.tsx        # App shell, loads the user and theme
-│   │   │   ├── Navbar.tsx           # Search, month picker, quick add, user menu
-│   │   │   ├── Sidebar.tsx          # Navigation sidebar
+│   │   │   ├── Navbar.tsx           # Month picker, search, quick add, account menu
+│   │   │   ├── Sidebar.tsx          # Desktop navigation
+│   │   │   ├── TabBar.tsx           # Phone and tablet navigation
 │   │   │   ├── ProtectedRoute.tsx   # Auth guard
+│   │   │   ├── AuthLayout.tsx       # Sign-in pages shell
 │   │   │   ├── PublicLayout.tsx     # Marketing pages shell
 │   │   │   └── PublicNavbar.tsx
-│   │   └── ui/                      # shadcn/Radix UI components
-│   │       ├── confirm-dialog.tsx   # Shared delete confirmation dialog
-│   │       ├── empty-state.tsx      # Shared empty state component
-│   │       ├── password-input.tsx   # Password field with show/hide toggle
-│   │       └── ...                  # button, card, dialog, input, select, tabs, etc.
+│   │   └── ui/                      # Base inputs and avatar that the kit builds on
 │   │
 │   ├── pages/
 │   │   ├── landing/                 # Landing, About, Pricing, Contact
 │   │   ├── auth/                    # Login, Register, Forgot/Reset password
-│   │   ├── dashboard/               # DashboardPage — KPIs, panels, quick add
+│   │   ├── dashboard/               # DashboardPage — cash, spending chart, budgets, latest records
 │   │   ├── finance/
 │   │   │   ├── FinancePage.tsx      # Tabs shell
 │   │   │   └── components/          # Income, Expenses, Budgets, Categories tabs
@@ -108,13 +108,15 @@ rielios-frontend/
 │   │   ├── savings/                 # SavingsPage + deposits
 │   │   ├── investments/             # InvestmentsPage + entries
 │   │   ├── life-areas/              # LifeAreasPage
-│   │   ├── reports/                 # ReportsPage — analytics panels
+│   │   ├── reports/                 # ReportsPage — six-month history and monthly statements
+│   │   ├── more/                    # MorePage — pages not in the phone tab bar
 │   │   └── settings/                # SettingsPage — profile, preferences, password
 │   │
 │   ├── hooks/
 │   │   ├── useAuth.ts               # Login, register, logout, current user
 │   │   ├── useCurrencyFormat.ts     # Formats amounts in the user's currency
-│   │   └── useDateFormat.ts         # Formats dates in the user's timezone
+│   │   ├── useDateFormat.ts         # Formats dates in the user's timezone
+│   │   └── useRecords.ts            # Queries for every record type, and the shared mutation hook
 │   │
 │   ├── services/
 │   │   ├── api.ts                   # Axios instance, redirects expired sessions to login
@@ -123,16 +125,18 @@ rielios-frontend/
 │   │
 │   ├── store/
 │   │   ├── auth.store.ts            # Signed-in user
-│   │   └── month.store.ts           # Selected month
+│   │   ├── month.store.ts           # Selected month
+│   │   └── record-dialog.store.ts   # Which add/edit dialog is open
 │   │
 │   ├── types/                       # Shared TypeScript types
 │   │
 │   ├── lib/
+│   │   ├── records.ts               # Progress, budget and investment calculations
 │   │   ├── utils.ts                 # cn() helper
 │   │   └── validation.ts            # Amount field validation
 │   │
 │   ├── App.tsx                      # Routes
-│   ├── index.css                    # Tailwind and theme
+│   ├── index.css                    # Tailwind, design tokens (light and dark)
 │   └── main.tsx
 │
 ├── index.html
@@ -156,7 +160,7 @@ rielios-frontend/
 | `/register` | RegisterPage | New account creation |
 | `/forgot-password` | ForgotPasswordPage | Request password reset email |
 | `/reset-password` | ResetPasswordPage | Set new password via token |
-| `/dashboard` | DashboardPage | KPI overview, panels, recent transactions, quick add |
+| `/dashboard` | DashboardPage | Cash available, spending chart, budgets, savings, investments, targets, latest transactions |
 | `/finance` | FinancePage | Tabbed: Income · Expenses · Budgets · Categories |
 | `/targets` | TargetsPage | Personal goals with linked savings & investments |
 | `/savings` | SavingsPage | Savings goals with deposits and withdrawals |
@@ -164,6 +168,7 @@ rielios-frontend/
 | `/life-areas` | LifeAreasPage | Life area organization (shown as "Life Aspects") |
 | `/reports` | ReportsPage | Finance, goals, savings, investments, life area & budget analytics |
 | `/settings` | SettingsPage | Profile, preferences & account management |
+| `/more` | MorePage | Links to the pages not in the phone tab bar |
 
 Routes from `/dashboard` down need a login. Unknown routes redirect to `/`.
 
@@ -180,13 +185,12 @@ Routes from `/dashboard` down need a login. Unknown routes redirect to `/`.
 - One selected month in the top bar drives the dashboard, finance pages and reports
 
 ### Dashboard ✅
-- KPI cards for the selected month
-- Savings Goals panel with overall + per-goal progress bars
-- Investments panel: budget vs contributed vs returned
-- Targets panel with priority and progress
-- Budget Health panel with per-category spend bars (red if over)
-- Recent Transactions list (income + expenses, chronological)
-- **Quick Add** buttons — add income or expense directly from the dashboard without navigating away
+- Cash available, and where the month's money went: spent, invested, saved, still available
+- Running total of spending against the total budget
+- Budgets closest to their limit, with near-limit and over-budget labels
+- Active savings, investments and targets
+- Latest transactions (income + expenses, newest first)
+- **Quick add**, on every page — add an expense, income, saving, investment or target without leaving it
 
 ### Finance — Income ✅
 - Log income entries: source name, amount, date, optional category & note

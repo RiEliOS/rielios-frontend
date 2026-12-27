@@ -1,78 +1,64 @@
-import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Link } from 'react-router-dom'
-import { Loader2, ArrowLeft, CheckCircle } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { useMutation } from '@tanstack/react-query'
+import { Mail } from 'lucide-react'
+import { AUTH_LINK, AuthConfirmation, AuthForm } from '@/components/layout/AuthLayout'
+import { TextField } from '@/components/kit/Field'
+import Note from '@/components/kit/Note'
+import AppButton from '@/components/kit/AppButton'
+import SubmitButton from '@/components/kit/SubmitButton'
+import { getApiErrorMessage } from '@/lib/api-error'
 import { authService } from '@/services/auth.service'
 
-const schema = z.object({ email: z.string().email('Enter a valid email') })
+const schema = z.object({ email: z.string().email('Enter a full email address') })
 type FormData = z.infer<typeof schema>
 
 export default function ForgotPasswordPage() {
-  const [sent, setSent] = useState(false)
-  const { mutate, isPending } = useMutation({
+  const { mutate, isPending, isSuccess, error } = useMutation({
     mutationFn: (email: string) => authService.forgotPassword(email),
-    onSuccess: () => setSent(true),
   })
   const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
   })
 
-  if (sent) {
+  if (isSuccess) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background px-4">
-        <Card className="w-full max-w-md text-center">
-          <CardHeader>
-            <CheckCircle className="mx-auto h-12 w-12 text-green-500" />
-            <CardTitle>Check your email</CardTitle>
-            <CardDescription>
-              If that email exists, we've sent a password reset link.
-            </CardDescription>
-          </CardHeader>
-          <CardFooter className="justify-center">
-            <Link to="/login">
-              <Button variant="ghost"><ArrowLeft className="mr-2 h-4 w-4" />Back to login</Button>
-            </Link>
-          </CardFooter>
-        </Card>
-      </div>
+      <AuthConfirmation
+        icon={Mail}
+        title="Check your email"
+        subtitle="If that address has an account, a reset link is on its way. It can take a minute."
+      >
+        <AppButton className="w-full" asChild>
+          <Link to="/login">Back to log in</Link>
+        </AppButton>
+      </AuthConfirmation>
     )
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="space-y-1 text-center">
-          <CardTitle className="text-2xl font-bold">Forgot password?</CardTitle>
-          <CardDescription>Enter your email to receive a reset link</CardDescription>
-        </CardHeader>
-        <form onSubmit={handleSubmit((d) => mutate(d.email))}>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" placeholder="you@example.com" {...register('email')} />
-              {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
-            </div>
-          </CardContent>
-          <CardFooter className="flex flex-col gap-4">
-            <Button type="submit" className="w-full" disabled={isPending}>
-              {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Send Reset Link
-            </Button>
-            <Link to="/login">
-              <Button variant="ghost" className="w-full">
-                <ArrowLeft className="mr-2 h-4 w-4" /> Back to login
-              </Button>
-            </Link>
-          </CardFooter>
-        </form>
-      </Card>
-    </div>
+    <AuthForm
+      title="Reset your password"
+      subtitle="Enter your email and we will send you a link."
+      onSubmit={handleSubmit((d) => mutate(d.email))}
+    >
+      {error && (
+        <Note tone="error" role="alert">{getApiErrorMessage(error, 'We could not send the link. Please try again.')}</Note>
+      )}
+      <TextField
+        id="email"
+        label="Email"
+        type="email"
+        placeholder="you@example.com"
+        autoComplete="email"
+        error={errors.email?.message}
+        {...register('email')}
+      />
+      <SubmitButton pending={isPending}>Send reset link</SubmitButton>
+      <div>
+        <Link to="/login" className={AUTH_LINK}>Back to log in</Link>
+      </div>
+    </AuthForm>
   )
 }

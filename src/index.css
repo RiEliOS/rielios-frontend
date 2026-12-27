@@ -2,6 +2,20 @@
 @plugin "tailwindcss-animate";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Latin subsets, self-hosted so visitors' browsers never call a font CDN. Licence: assets/fonts/OFL.txt */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-weight: 500 800;
+  font-display: swap;
+  src: url('./assets/fonts/bricolage-grotesque-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Geist';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./assets/fonts/geist-latin.woff2') format('woff2');
+}
+
 @theme inline {
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
@@ -23,6 +37,50 @@
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
   --radius: 0.5rem;
+
+  /* Design tokens */
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-sunk: var(--sunk);
+  --color-line: var(--line);
+  --color-field: var(--field);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-on-brand: var(--on-brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-text: var(--brand-text);
+  --color-income: var(--income);
+  --color-income-soft: var(--income-soft);
+  --color-income-fill: var(--income-fill);
+  --color-spent-fill: var(--spent-fill);
+  --color-saved-fill: var(--saved-fill);
+  --color-invested-fill: var(--invested-fill);
+  --color-available: var(--available);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-fill: var(--warn-fill);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-bad-fill: var(--bad-fill);
+  --color-panel: var(--panel);
+  --color-panel-ink: var(--panel-ink);
+  --color-spent: var(--spent);
+  --color-spent-soft: var(--spent-soft);
+  --color-saved: var(--saved);
+  --color-saved-soft: var(--saved-soft);
+  --color-invested: var(--invested);
+  --color-invested-soft: var(--invested-soft);
+  --color-on-bad: var(--on-bad);
+  --color-panel-line: var(--panel-line);
+  --color-scrim: var(--scrim);
+  --shadow-soft: var(--soft-shadow);
+  --font-site: Geist, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Bricolage Grotesque', Geist, 'Helvetica Neue', Arial, sans-serif;
+  --shadow-header: 0 6px 24px rgb(17 27 58 / 0.08);
+  --shadow-pop: var(--pop-shadow);
 }
 
 :root {
@@ -45,6 +103,47 @@
   --border: 214 32% 91%;
   --input: 214 32% 91%;
   --ring: 221 83% 53%;
+
+  /* Design tokens */
+  --ground: #f3f5f9;
+  --surface: #ffffff;
+  --sunk: #ebeef5;
+  --line: #dbe0ea;
+  --field: #8791a8;
+  --ink: #121a2e;
+  --ink-2: #465069;
+  --ink-3: #5a657d;
+  --brand: #2347d9;
+  --brand-hover: #1b39b4;
+  --on-brand: #ffffff;
+  --brand-soft: #e5eafd;
+  --brand-text: #1f3fc4;
+  --income: #0a6f5a;
+  --income-soft: #dcf2ea;
+  --income-fill: #129377;
+  --spent-fill: #d9652a;
+  --saved-fill: #2590c7;
+  --invested-fill: #8059d6;
+  --available: #2347d9;
+  --warn: #805000;
+  --warn-soft: #fbeecb;
+  --warn-fill: #d99a1c;
+  --bad: #b3261e;
+  --bad-soft: #fbe3e1;
+  --bad-fill: #cc3a31;
+  --panel: #e8edfe;
+  --panel-ink: #424e70;
+  --spent: #a8430b;
+  --spent-soft: #fbe8dc;
+  --saved: #0c6391;
+  --saved-soft: #ddeff9;
+  --invested: #6438bd;
+  --invested-soft: #ece5fb;
+  --on-bad: #ffffff;
+  --panel-line: #cbd5f6;
+  --scrim: rgb(92 106 146 / 0.38);
+  --pop-shadow: 0 16px 48px rgb(17 27 58 / 0.18);
+  --soft-shadow: 0 6px 24px rgb(17 27 58 / 0.07);
 }
 
 .dark {
@@ -67,13 +166,64 @@
   --border: 222 47% 18%;
   --input: 222 47% 18%;
   --ring: 217 91% 60%;
+
+  /* Design tokens */
+  --ground: #0c1222;
+  --surface: #151d32;
+  --sunk: #212c49;
+  --line: #2c3756;
+  --field: #6d7a9b;
+  --ink: #eef2fb;
+  --ink-2: #bac5dd;
+  --ink-3: #9aa7c5;
+  --brand: #8ca5ff;
+  --brand-hover: #a9bcff;
+  --on-brand: #0c1222;
+  --brand-soft: #22305f;
+  --brand-text: #b0c1ff;
+  --income: #58d9b2;
+  --income-soft: #123a35;
+  --income-fill: #1fa886;
+  --spent-fill: #e07a3c;
+  --saved-fill: #2f9ed6;
+  --invested-fill: #8a6bea;
+  --available: #e9edfb;
+  --warn: #f5c871;
+  --warn-soft: #42341a;
+  --warn-fill: #e5ac3a;
+  --bad: #ffa29a;
+  --bad-soft: #4a2329;
+  --bad-fill: #f2685e;
+  --panel: #1a2550;
+  --panel-ink: #becaec;
+  --spent: #f8a777;
+  --spent-soft: #43291d;
+  --saved: #79ccf4;
+  --saved-soft: #143850;
+  --invested: #c0abfa;
+  --invested-soft: #312859;
+  --on-bad: #0c1222;
+  --panel-line: #34436f;
+  --scrim: rgb(4 8 20 / 0.66);
+  --pop-shadow: 0 16px 48px rgb(0 0 0 / 0.5);
+  --soft-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
 }
 
 @layer base {
   * {
-    @apply border-border;
+    @apply border-line;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-ground font-site text-[15px] leading-normal text-ink;
+  }
+  button {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--brand);
+    outline-offset: 2px;
+  }
+  .dark {
+    color-scheme: dark;
   }
 }

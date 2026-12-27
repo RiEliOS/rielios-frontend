@@ -1,45 +1,43 @@
-import { useState, useEffect, useRef } from 'react'
-import { useForm, Controller } from 'react-hook-form'
+import { useEffect, useRef } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
-import {
-  Loader2, Sun, Moon, Monitor, Camera,
-  User, SlidersHorizontal, ShieldCheck,
-} from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Camera, Loader2, Monitor, Moon, Sun } from 'lucide-react'
+import { useForm } from 'react-hook-form'
+import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Separator } from '@/components/ui/separator'
+import { z } from 'zod'
+import AppButton from '@/components/kit/AppButton'
+import { Card } from '@/components/kit/Card'
+import { SelectField, TextField } from '@/components/kit/Field'
+import PageHeader from '@/components/kit/PageHeader'
+import Segmented from '@/components/kit/Segmented'
+import LogoutButton from '@/components/layout/LogoutButton'
+import UserAvatar from '@/components/layout/UserAvatar'
+import { useMe } from '@/hooks/useAuth'
+import { useDateFormat } from '@/hooks/useDateFormat'
+import { getApiErrorMessage } from '@/lib/api-error'
 import { api } from '@/services/api'
 import { authService } from '@/services/auth.service'
 import { useAuthStore } from '@/store/auth.store'
-import { useMe } from '@/hooks/useAuth'
-import { useDateFormat } from '@/hooks/useDateFormat'
-import { cn } from '@/lib/utils'
-
-// ── Constants ────────────────────────────────────────────────────────────────
 
 const CURRENCIES = [
-  { code: 'USD', name: 'US Dollar' },
+  { code: 'USD', name: 'US dollar' },
   { code: 'EUR', name: 'Euro' },
-  { code: 'GBP', name: 'British Pound' },
-  { code: 'JPY', name: 'Japanese Yen' },
-  { code: 'CHF', name: 'Swiss Franc' },
-  { code: 'CAD', name: 'Canadian Dollar' },
-  { code: 'AUD', name: 'Australian Dollar' },
-  { code: 'CNY', name: 'Chinese Yuan' },
-  { code: 'INR', name: 'Indian Rupee' },
-  { code: 'BRL', name: 'Brazilian Real' },
-  { code: 'ZAR', name: 'South African Rand' },
-  { code: 'NGN', name: 'Nigerian Naira' },
-  { code: 'KES', name: 'Kenyan Shilling' },
-  { code: 'TZS', name: 'Tanzanian Shilling' },
-  { code: 'SEK', name: 'Swedish Krona' },
-  { code: 'NOK', name: 'Norwegian Krone' },
-  { code: 'DKK', name: 'Danish Krone' },
+  { code: 'GBP', name: 'British pound' },
+  { code: 'JPY', name: 'Japanese yen' },
+  { code: 'CHF', name: 'Swiss franc' },
+  { code: 'CAD', name: 'Canadian dollar' },
+  { code: 'AUD', name: 'Australian dollar' },
+  { code: 'CNY', name: 'Chinese yuan' },
+  { code: 'INR', name: 'Indian rupee' },
+  { code: 'BRL', name: 'Brazilian real' },
+  { code: 'ZAR', name: 'South African rand' },
+  { code: 'NGN', name: 'Nigerian naira' },
+  { code: 'KES', name: 'Kenyan shilling' },
+  { code: 'TZS', name: 'Tanzanian shilling' },
+  { code: 'SEK', name: 'Swedish krona' },
+  { code: 'NOK', name: 'Norwegian krone' },
+  { code: 'DKK', name: 'Danish krone' },
 ]
 
 const TIMEZONES = [
@@ -53,453 +51,275 @@ const TIMEZONES = [
   'Pacific/Auckland',
 ]
 
-const NAV_SECTIONS = [
-  {
-    id: 'profile' as const,
-    icon: User,
-    label: 'Profile',
-    description: 'Personal info & avatar',
-  },
-  {
-    id: 'preferences' as const,
-    icon: SlidersHorizontal,
-    label: 'Preferences',
-    description: 'Currency, timezone & theme',
-  },
-  {
-    id: 'security' as const,
-    icon: ShieldCheck,
-    label: 'Security',
-    description: 'Password & account',
-  },
-]
+const THEMES = [
+  { value: 'light', label: 'Light', icon: Sun },
+  { value: 'dark', label: 'Dark', icon: Moon },
+  { value: 'system', label: 'System', icon: Monitor },
+] as const
 
-type SectionId = (typeof NAV_SECTIONS)[number]['id']
+const SECTIONS = [
+  { value: 'profile', label: 'Profile' },
+  { value: 'preferences', label: 'Preferences' },
+  { value: 'security', label: 'Security' },
+] as const
 
-// ── Schemas ──────────────────────────────────────────────────────────────────
+export default function SettingsPage() {
+  const [params, setParams] = useSearchParams()
+  const section = SECTIONS.find((s) => s.value === params.get('section'))?.value ?? 'profile'
+
+  return (
+    <>
+      <PageHeader title="Settings" subtitle="Your account and how RiEliOS looks" />
+      <div className="flex w-full max-w-[640px] flex-col gap-4 sm:gap-5">
+        <Segmented
+          label="Settings section"
+          options={SECTIONS}
+          value={section}
+          onChange={(next) => setParams({ section: next }, { replace: true })}
+        />
+        <Card className="gap-5">
+          {section === 'profile' && <ProfileForm />}
+          {section === 'preferences' && <PreferencesForm />}
+          {section === 'security' && <PasswordForm />}
+        </Card>
+        <LogoutButton />
+      </div>
+    </>
+  )
+}
+
+/** Saves a profile change, then refreshes the signed-in user everywhere. */
+function useProfileMutation<TInput>(mutationFn: (input: TInput) => Promise<unknown>, success: string, failure: string) {
+  const queryClient = useQueryClient()
+  const setAuth = useAuthStore((s) => s.setAuth)
+  return useMutation({
+    mutationFn,
+    onSuccess: async () => {
+      setAuth(await authService.getMe())
+      queryClient.invalidateQueries({ queryKey: ['me'] })
+      toast.success(success)
+    },
+    onError: () => toast.error(failure),
+  })
+}
+
+function SaveButton({ pending, children }: { pending: boolean; children: string }) {
+  return (
+    <div>
+      <AppButton type="submit" disabled={pending}>
+        {pending && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+        {children}
+      </AppButton>
+    </div>
+  )
+}
 
 const profileSchema = z.object({
-  fullName: z.string().min(2, 'Name must be at least 2 characters').max(100),
-  phone: z.string().optional(),
+  fullName: z.string().min(2, 'Name must be at least 2 characters').max(100, 'Use 100 characters or fewer'),
+  phone: z.string().max(30, 'Use 30 characters or fewer'),
 })
+type ProfileData = z.infer<typeof profileSchema>
 
-const prefsSchema = z.object({
+function ProfileForm() {
+  const user = useAuthStore((s) => s.user)
+  const { data: me } = useMe()
+  const { fmtDate } = useDateFormat()
+  const fileInput = useRef<HTMLInputElement>(null)
+  const { register, handleSubmit, reset, formState: { errors } } = useForm<ProfileData>({
+    resolver: zodResolver(profileSchema),
+    defaultValues: { fullName: user?.profile?.fullName ?? '', phone: user?.profile?.phone ?? '' },
+  })
+
+  useEffect(() => {
+    if (me?.profile) reset({ fullName: me.profile.fullName ?? '', phone: me.profile.phone ?? '' })
+  }, [me, reset])
+
+  const save = useProfileMutation(
+    (data: ProfileData) => api.patch('/users/profile', data),
+    'Profile saved',
+    'Your profile was not saved. Please try again.',
+  )
+  const upload = useProfileMutation(
+    (file: File) => {
+      const body = new FormData()
+      body.append('avatar', file)
+      return api.post('/users/avatar', body, { headers: { 'Content-Type': 'multipart/form-data' } })
+    },
+    'Photo updated',
+    'Your photo was not uploaded. Use a JPEG, PNG or WebP image up to 5 MB.',
+  )
+
+  return (
+    <form noValidate onSubmit={handleSubmit((data) => save.mutate(data))} className="flex flex-col gap-5">
+      <div className="flex items-center gap-3">
+        <UserAvatar className="size-[72px] text-2xl" />
+        <div className="flex min-w-0 flex-col items-start gap-1">
+          <p className="font-semibold">Your photo</p>
+          <AppButton type="button" variant="plain" disabled={upload.isPending} onClick={() => fileInput.current?.click()}>
+            {upload.isPending
+              ? <Loader2 className="size-5 animate-spin" aria-hidden="true" />
+              : <Camera className="size-5" aria-hidden="true" />}
+            {upload.isPending ? 'Uploading…' : 'Change photo'}
+          </AppButton>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            aria-label="Choose a photo"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              if (file) upload.mutate(file)
+              e.target.value = ''
+            }}
+          />
+        </div>
+      </div>
+      <TextField
+        id="fullName"
+        label="Full name"
+        autoComplete="name"
+        error={errors.fullName?.message}
+        {...register('fullName')}
+      />
+      <TextField
+        id="email"
+        label="Email"
+        type="email"
+        value={user?.email ?? ''}
+        readOnly
+        className="bg-sunk"
+        hint="Your email is how you sign in, so it cannot be changed here."
+      />
+      <TextField
+        id="phone"
+        label="Phone"
+        optional
+        type="tel"
+        autoComplete="tel"
+        error={errors.phone?.message}
+        {...register('phone')}
+      />
+      <SaveButton pending={save.isPending}>Save profile</SaveButton>
+      {user?.createdAt && <p className="text-[13px] text-ink-2">Member since {fmtDate(user.createdAt, { month: 'long' })}</p>}
+    </form>
+  )
+}
+
+const preferencesSchema = z.object({
   currency: z.string().min(1),
   timezone: z.string().min(1),
   theme: z.enum(['light', 'dark', 'system']),
 })
+type PreferencesData = z.infer<typeof preferencesSchema>
+
+function PreferencesForm() {
+  const user = useAuthStore((s) => s.user)
+  const { data: me } = useMe()
+  const toValues = (profile: { currency: string | null; timezone: string | null; theme: string | null } | undefined) => ({
+    currency: profile?.currency ?? 'USD',
+    timezone: profile?.timezone ?? 'UTC',
+    theme: (profile?.theme as PreferencesData['theme'] | null | undefined) ?? 'light',
+  })
+  const { register, handleSubmit, reset, watch, setValue } = useForm<PreferencesData>({
+    resolver: zodResolver(preferencesSchema),
+    defaultValues: toValues(user?.profile),
+  })
+
+  useEffect(() => {
+    if (me?.profile) reset(toValues(me.profile))
+  }, [me, reset])
+
+  const save = useProfileMutation(
+    (data: PreferencesData) => api.patch('/users/profile', data),
+    'Preferences saved',
+    'Your preferences were not saved. Please try again.',
+  )
+  const theme = watch('theme')
+  const timezone = watch('timezone')
+
+  return (
+    <form noValidate onSubmit={handleSubmit((data) => save.mutate(data))} className="flex flex-col gap-5">
+      <SelectField id="currency" label="Currency" {...register('currency')}>
+        {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code}, {c.name}</option>)}
+      </SelectField>
+      <SelectField id="timezone" label="Time zone" {...register('timezone')}>
+        {(TIMEZONES.includes(timezone) ? TIMEZONES : [timezone, ...TIMEZONES]).map((tz) => (
+          <option key={tz} value={tz}>{tz}</option>
+        ))}
+      </SelectField>
+      <div role="group" aria-labelledby="theme-label" className="flex flex-col gap-1.5">
+        <span id="theme-label" className="text-sm font-semibold">Theme</span>
+        <div className="grid grid-cols-3 gap-2.5">
+          {THEMES.map(({ value, label, icon: Icon }) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={theme === value}
+              onClick={() => setValue('theme', value)}
+              className="flex min-h-[84px] flex-col items-center justify-center gap-2 rounded-[14px] border border-field bg-surface font-medium aria-pressed:border-2 aria-pressed:border-brand aria-pressed:bg-brand-soft aria-pressed:font-semibold aria-pressed:text-brand-text"
+            >
+              <Icon className="size-5" aria-hidden="true" />
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <SaveButton pending={save.isPending}>Save preferences</SaveButton>
+    </form>
+  )
+}
 
 const passwordSchema = z
   .object({
-    currentPassword: z.string().min(1, 'Required'),
-    newPassword: z.string().min(8, 'Minimum 8 characters'),
-    confirmPassword: z.string().min(1, 'Required'),
+    currentPassword: z.string().min(1, 'Enter your current password'),
+    newPassword: z.string().min(8, 'Password must be at least 8 characters'),
+    confirmPassword: z.string(),
   })
   .refine((d) => d.newPassword === d.confirmPassword, {
     message: "Passwords don't match",
     path: ['confirmPassword'],
   })
-
-type ProfileData = z.infer<typeof profileSchema>
-type PrefsData = z.infer<typeof prefsSchema>
 type PasswordData = z.infer<typeof passwordSchema>
 
-// ── Field wrapper ─────────────────────────────────────────────────────────────
-
-function Field({
-  label,
-  hint,
-  error,
-  children,
-}: {
-  label: string
-  hint?: string
-  error?: string
-  children: React.ReactNode
-}) {
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-center gap-2">
-        <Label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{label}</Label>
-        {hint && <span className="text-xs text-zinc-400 dark:text-zinc-500">{hint}</span>}
-      </div>
-      {children}
-      {error && <p className="text-xs text-destructive">{error}</p>}
-    </div>
-  )
-}
-
-// ── Section card ──────────────────────────────────────────────────────────────
-
-
-
-// ── Main page ─────────────────────────────────────────────────────────────────
-
-export default function SettingsPage() {
-  const [active, setActive] = useState<SectionId>('profile')
-  const qc = useQueryClient()
-  const { user, setAuth } = useAuthStore()
-  const { data: me } = useMe()
-  const { fmtDate } = useDateFormat()
-  const avatarInputRef = useRef<HTMLInputElement>(null)
-
-  const profileForm = useForm<ProfileData>({
-    resolver: zodResolver(profileSchema),
-    defaultValues: { fullName: '', phone: '' },
-  })
-
-  const prefsForm = useForm<PrefsData>({
-    resolver: zodResolver(prefsSchema),
-    defaultValues: { currency: 'USD', timezone: 'UTC', theme: 'light' },
-  })
-
-  const passwordForm = useForm<PasswordData>({
+function PasswordForm() {
+  const { register, handleSubmit, reset, formState: { errors } } = useForm<PasswordData>({
     resolver: zodResolver(passwordSchema),
     defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' },
   })
-
-  useEffect(() => {
-    if (!me?.profile) return
-    profileForm.reset({
-      fullName: me.profile.fullName ?? '',
-      phone: me.profile.phone ?? '',
-    })
-    prefsForm.reset({
-      currency: me.profile.currency ?? 'USD',
-      timezone: me.profile.timezone ?? 'UTC',
-      theme: (me.profile.theme as 'light' | 'dark' | 'system') ?? 'light',
-    })
-  }, [me])
-
-  const refreshStore = async () => {
-    const freshUser = await authService.getMe()
-    setAuth(freshUser)
-    qc.invalidateQueries({ queryKey: ['me'] })
-  }
-
-  const profileMutation = useMutation({
-    mutationFn: (data: ProfileData) => api.patch('/users/profile', data).then((r) => r.data),
-    onSuccess: async () => { await refreshStore(); toast.success('Profile saved') },
-    onError: () => toast.error('Failed to save profile'),
+  const change = useMutation({
+    mutationFn: (data: PasswordData) => authService.changePassword(data.currentPassword, data.newPassword),
+    onSuccess: () => { reset(); toast.success('Password changed') },
+    onError: (error) => toast.error(getApiErrorMessage(error, 'Your password was not changed. Please try again.')),
   })
-
-  const prefsMutation = useMutation({
-    mutationFn: (data: PrefsData) => api.patch('/users/profile', data).then((r) => r.data),
-    onSuccess: async () => { await refreshStore(); toast.success('Preferences saved') },
-    onError: () => toast.error('Failed to save preferences'),
-  })
-
-  const passwordMutation = useMutation({
-    mutationFn: (data: PasswordData) =>
-      authService.changePassword(data.currentPassword, data.newPassword),
-    onSuccess: () => { passwordForm.reset(); toast.success('Password changed') },
-    onError: (err: any) => toast.error(err?.response?.data?.message ?? 'Failed to change password'),
-  })
-
-  const avatarMutation = useMutation({
-    mutationFn: (file: File) => {
-      const fd = new FormData()
-      fd.append('avatar', file)
-      return api.post('/users/avatar', fd, { headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data)
-    },
-    onSuccess: async () => { await refreshStore(); toast.success('Avatar updated') },
-    onError: () => toast.error('Failed to upload avatar'),
-  })
-
-  const initials = me?.profile?.fullName
-    ? me.profile.fullName.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2)
-    : user?.email?.[0]?.toUpperCase() ?? '?'
 
   return (
-    <div className="p-6 h-full">
-      <div className="flex h-full bg-white dark:bg-zinc-800 rounded-2xl border border-zinc-200 dark:border-zinc-700 overflow-hidden shadow-sm">
-
-      {/* ── Left nav ─────────────────────────────────────────────────────── */}
-      <aside className="w-64 shrink-0 border-r border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 flex flex-col">
-        <div className="px-6 py-6 border-b border-zinc-100 dark:border-zinc-700">
-          <h1 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">Settings</h1>
-          <p className="text-sm text-zinc-400 dark:text-zinc-500 mt-0.5">Manage your account and preferences</p>
-        </div>
-
-        <nav className="p-3 space-y-0.5 flex-1">
-          {NAV_SECTIONS.map(({ id, icon: Icon, label, description }) => (
-            <button
-              key={id}
-              onClick={() => setActive(id)}
-              className={cn(
-                'w-full flex items-center gap-3 px-3 py-3 rounded-xl text-left transition-colors group',
-                active === id
-                  ? 'bg-primary/5 text-primary'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-700 hover:text-zinc-900 dark:hover:text-zinc-100',
-              )}
-            >
-              <div
-                className={cn(
-                  'h-8 w-8 rounded-lg flex items-center justify-center shrink-0 transition-colors',
-                  active === id
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-zinc-100 dark:bg-zinc-700 text-zinc-500 dark:text-zinc-400 group-hover:bg-zinc-200 dark:group-hover:bg-zinc-600',
-                )}
-              >
-                <Icon className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <p className={cn('text-sm font-medium leading-none', active === id ? 'text-primary' : 'text-zinc-800 dark:text-zinc-200')}>
-                  {label}
-                </p>
-                <p className="text-xs text-zinc-400 dark:text-zinc-500 mt-0.5 truncate">{description}</p>
-              </div>
-            </button>
-          ))}
-        </nav>
-      </aside>
-
-      {/* ── Right content ─────────────────────────────────────────────────── */}
-      <div className="flex-1 overflow-y-auto">
-        <div className="max-w-2xl pl-2 pr-8 py-6 space-y-5">
-
-          {/* ── Profile ── */}
-          {active === 'profile' && (
-            <div className="space-y-8">
-              {/* Avatar */}
-              <div className="space-y-4">
-                <div>
-                  <p className="font-semibold text-zinc-900 dark:text-zinc-100">Your photo</p>
-                  <p className="text-sm text-zinc-400 dark:text-zinc-500 mt-0.5">Displayed on your profile and in the navigation bar</p>
-                </div>
-                <div className="flex items-center gap-5">
-                  <div
-                    className="relative group/av shrink-0 cursor-pointer"
-                    onClick={() => !avatarMutation.isPending && avatarInputRef.current?.click()}
-                  >
-                    {me?.profile?.avatarUrl ? (
-                      <img
-                        src={me.profile.avatarUrl}
-                        alt="Avatar"
-                        className="h-20 w-20 rounded-2xl object-cover ring-2 ring-zinc-200"
-                      />
-                    ) : (
-                      <div className="h-20 w-20 rounded-2xl bg-primary/10 ring-2 ring-primary/20 flex items-center justify-center">
-                        <span className="text-2xl font-bold text-primary">{initials}</span>
-                      </div>
-                    )}
-                    <div className="absolute inset-0 rounded-2xl bg-black/50 flex items-center justify-center opacity-0 group-hover/av:opacity-100 transition-opacity">
-                      {avatarMutation.isPending
-                        ? <Loader2 className="h-5 w-5 text-white animate-spin" />
-                        : <Camera className="h-5 w-5 text-white" />
-                      }
-                    </div>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-zinc-900 dark:text-zinc-100 truncate">
-                      {me?.profile?.fullName ?? user?.email}
-                    </p>
-                    <p className="text-sm text-zinc-400 dark:text-zinc-500 truncate mt-0.5">{user?.email}</p>
-                    {user?.createdAt && (
-                      <p className="text-xs text-zinc-400 dark:text-zinc-500 mt-1">
-                        Member since {fmtDate(user.createdAt, { month: 'long' })}
-                      </p>
-                    )}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="mt-3 h-8 text-xs"
-                      disabled={avatarMutation.isPending}
-                      onClick={() => avatarInputRef.current?.click()}
-                    >
-                      {avatarMutation.isPending
-                        ? <><Loader2 className="mr-1.5 h-3 w-3 animate-spin" /> Uploading…</>
-                        : <><Camera className="mr-1.5 h-3 w-3" /> Change photo</>
-                      }
-                    </Button>
-                  </div>
-                </div>
-                <input
-                  ref={avatarInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0]
-                    if (file) avatarMutation.mutate(file)
-                    e.target.value = ''
-                  }}
-                />
-              </div>
-
-              <Separator />
-
-              {/* Personal info */}
-              <div className="space-y-4">
-                <div>
-                  <p className="font-semibold text-zinc-900 dark:text-zinc-100">Personal information</p>
-                  <p className="text-sm text-zinc-400 dark:text-zinc-500 mt-0.5">Update your name and contact details</p>
-                </div>
-                <form
-                  onSubmit={profileForm.handleSubmit((d) => profileMutation.mutate(d))}
-                  className="space-y-4"
-                >
-                  <Field label="Email address">
-                    <Input
-                      value={user?.email ?? ''}
-                      disabled
-                      className="bg-zinc-50 dark:bg-zinc-700 text-zinc-400 dark:text-zinc-500 cursor-not-allowed"
-                    />
-                  </Field>
-                  <div className="grid grid-cols-2 gap-4">
-                    <Field label="Full name" error={profileForm.formState.errors.fullName?.message}>
-                      <Input id="fullName" {...profileForm.register('fullName')} placeholder="John Doe" />
-                    </Field>
-                    <Field label="Phone" hint="(optional)">
-                      <Input id="phone" {...profileForm.register('phone')} placeholder="+1 234 567 890" />
-                    </Field>
-                  </div>
-                  <Button type="submit" disabled={profileMutation.isPending}>
-                    {profileMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Save changes
-                  </Button>
-                </form>
-              </div>
-            </div>
-          )}
-
-          {/* ── Preferences ── */}
-          {active === 'preferences' && (
-            <div className="space-y-4">
-              <div>
-                <p className="font-semibold text-zinc-900 dark:text-zinc-100">App preferences</p>
-                <p className="text-sm text-zinc-400 dark:text-zinc-500 mt-0.5">Customize how RiEliOS looks and formats data for you</p>
-              </div>
-              <form
-                onSubmit={prefsForm.handleSubmit((d) => prefsMutation.mutate(d))}
-                className="space-y-5"
-              >
-                <div className="grid grid-cols-2 gap-4">
-                  <Field label="Currency">
-                    <Controller
-                      name="currency"
-                      control={prefsForm.control}
-                      render={({ field }) => (
-                        <Select value={field.value} onValueChange={field.onChange}>
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {CURRENCIES.map((c) => (
-                              <SelectItem key={c.code} value={c.code}>
-                                {c.code} — {c.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
-                    />
-                  </Field>
-                  <Field label="Timezone">
-                    <Controller
-                      name="timezone"
-                      control={prefsForm.control}
-                      render={({ field }) => (
-                        <Select value={field.value} onValueChange={field.onChange}>
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {TIMEZONES.map((tz) => (
-                              <SelectItem key={tz} value={tz}>
-                                {tz}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
-                    />
-                  </Field>
-                </div>
-
-                <Separator />
-
-                <Field label="Theme">
-                  <Controller
-                    name="theme"
-                    control={prefsForm.control}
-                    render={({ field }) => (
-                      <div className="grid grid-cols-3 gap-2 max-w-xs">
-                        {(
-                          [
-                            { value: 'light', Icon: Sun, label: 'Light' },
-                            { value: 'dark', Icon: Moon, label: 'Dark' },
-                            { value: 'system', Icon: Monitor, label: 'System' },
-                          ] as const
-                        ).map(({ value, Icon, label }) => (
-                          <button
-                            key={value}
-                            type="button"
-                            onClick={() => field.onChange(value)}
-                            className={cn(
-                              'flex flex-col items-center gap-2 p-3 rounded-xl border-2 text-sm font-medium transition-all',
-                              field.value === value
-                                ? 'border-primary bg-primary/5 text-primary'
-                                : 'border-zinc-200 dark:border-zinc-600 text-zinc-500 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-700',
-                            )}
-                          >
-                            <Icon className="h-5 w-5" />
-                            {label}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  />
-                </Field>
-
-                <Button type="submit" disabled={prefsMutation.isPending}>
-                  {prefsMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Save preferences
-                </Button>
-              </form>
-            </div>
-          )}
-
-          {/* ── Security ── */}
-          {active === 'security' && (
-            <div className="space-y-4">
-              <div>
-                <p className="font-semibold text-zinc-900 dark:text-zinc-100">Change password</p>
-                <p className="text-sm text-zinc-400 dark:text-zinc-500 mt-0.5">Use a strong password with at least 8 characters</p>
-              </div>
-              <form
-                onSubmit={passwordForm.handleSubmit((d) => passwordMutation.mutate(d))}
-                className="space-y-4"
-              >
-                <Field
-                  label="Current password"
-                  error={passwordForm.formState.errors.currentPassword?.message}
-                >
-                  <Input id="currentPassword" type="password" {...passwordForm.register('currentPassword')} />
-                </Field>
-
-                <Separator />
-
-                <div className="grid grid-cols-2 gap-4">
-                  <Field label="New password" error={passwordForm.formState.errors.newPassword?.message}>
-                    <Input id="newPassword" type="password" {...passwordForm.register('newPassword')} />
-                  </Field>
-                  <Field label="Confirm new password" error={passwordForm.formState.errors.confirmPassword?.message}>
-                    <Input id="confirmPassword" type="password" {...passwordForm.register('confirmPassword')} />
-                  </Field>
-                </div>
-
-                <Button type="submit" disabled={passwordMutation.isPending}>
-                  {passwordMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Update password
-                </Button>
-              </form>
-            </div>
-          )}
-
-        </div>
-      </div>
-      </div>
-    </div>
+    <form noValidate onSubmit={handleSubmit((data) => change.mutate(data))} className="flex flex-col gap-5">
+      <TextField
+        id="currentPassword"
+        label="Current password"
+        type="password"
+        autoComplete="current-password"
+        error={errors.currentPassword?.message}
+        {...register('currentPassword')}
+      />
+      <TextField
+        id="newPassword"
+        label="New password"
+        type="password"
+        autoComplete="new-password"
+        error={errors.newPassword?.message}
+        {...register('newPassword')}
+      />
+      <TextField
+        id="confirmPassword"
+        label="Repeat new password"
+        type="password"
+        autoComplete="new-password"
+        error={errors.confirmPassword?.message}
+        {...register('confirmPassword')}
+      />
+      <SaveButton pending={change.isPending}>Change password</SaveButton>
+    </form>
   )
 }

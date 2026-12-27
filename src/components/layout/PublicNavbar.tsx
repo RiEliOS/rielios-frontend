@@ -1,7 +1,9 @@
-import { useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
-import { Menu, X } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu'
+import { Menu } from 'lucide-react'
+import Logo from '@/components/kit/Logo'
+import AppButton from '@/components/kit/AppButton'
+import { Wrap } from '@/components/kit/Section'
 import { cn } from '@/lib/utils'
 
 const NAV_LINKS = [
@@ -11,92 +13,68 @@ const NAV_LINKS = [
   { to: '/contact', label: 'Contact' },
 ]
 
+const NAV_ITEM = 'inline-flex min-h-11 items-center rounded-[10px] px-3.5 transition-colors'
+const NAV_ITEM_IDLE = 'font-medium text-ink-2 hover:bg-sunk hover:text-ink'
+
 export default function PublicNavbar() {
-  const [open, setOpen] = useState(false)
+  const { pathname } = useLocation()
 
   return (
-    <header className="border-b bg-background sticky top-0 z-50">
-      <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between gap-6">
+    // The landing hero sits on the tinted panel, so the header band matches it there.
+    <header className={cn('sticky top-0 z-50 pt-3.5', pathname === '/' && 'bg-panel')}>
+      <Wrap>
+        <div className="flex min-h-16 items-center gap-2 rounded-[20px] border border-line bg-surface pr-2.5 pl-4 shadow-header max-[359px]:pl-2.5">
+          <Logo />
 
-        {/* Logo */}
-        <Link to="/" className="flex items-center gap-2.5 shrink-0">
-          <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center">
-            <span className="text-primary-foreground font-bold text-sm">R</span>
-          </div>
-          <span className="font-bold text-lg">RiEliOS</span>
-        </Link>
+          <nav aria-label="Site" className="mx-auto hidden min-[820px]:flex">
+            {NAV_LINKS.map(({ to, label, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                className={({ isActive }) =>
+                  cn(NAV_ITEM, isActive ? 'bg-brand-soft font-semibold text-brand-text' : NAV_ITEM_IDLE)
+                }
+              >
+                {label}
+              </NavLink>
+            ))}
+          </nav>
 
-        {/* Desktop nav */}
-        <nav className="hidden sm:flex items-center gap-1 flex-1">
-          {NAV_LINKS.map(({ to, label, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              className={({ isActive }) =>
-                cn(
-                  'px-4 py-2 rounded-md text-sm font-medium transition-colors',
-                  isActive
-                    ? 'bg-accent text-foreground'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-accent',
-                )
-              }
+          <Link to="/login" className={cn(NAV_ITEM, NAV_ITEM_IDLE, 'ml-auto max-sm:hidden min-[820px]:ml-0')}>
+            Log in
+          </Link>
+          <AppButton asChild className="max-sm:ml-auto">
+            <Link to="/register">Get started</Link>
+          </AppButton>
+
+          <DropdownMenuPrimitive.Root modal={false}>
+            <DropdownMenuPrimitive.Trigger
+              aria-label="Menu"
+              className="grid size-11 shrink-0 place-items-center rounded-[11px] text-ink-2 hover:bg-sunk hover:text-ink min-[820px]:hidden"
             >
-              {label}
-            </NavLink>
-          ))}
-        </nav>
-
-        {/* Desktop auth buttons */}
-        <div className="hidden sm:flex items-center gap-2 shrink-0">
-          <Button variant="ghost" size="sm" asChild>
-            <Link to="/login">Log in</Link>
-          </Button>
-          <Button size="sm" asChild>
-            <Link to="/register">Get Started</Link>
-          </Button>
-        </div>
-
-        {/* Mobile hamburger */}
-        <button
-          className="sm:hidden p-2 rounded-md hover:bg-accent transition-colors"
-          onClick={() => setOpen((p) => !p)}
-        >
-          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
-      </div>
-
-      {/* Mobile menu */}
-      {open && (
-        <div className="sm:hidden border-t bg-background px-4 py-3 space-y-1">
-          {NAV_LINKS.map(({ to, label, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              onClick={() => setOpen(false)}
-              className={({ isActive }) =>
-                cn(
-                  'flex w-full px-3 py-2.5 rounded-md text-sm font-medium transition-colors',
-                  isActive
-                    ? 'bg-accent text-foreground'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-accent',
-                )
-              }
+              <Menu className="size-5" aria-hidden="true" />
+            </DropdownMenuPrimitive.Trigger>
+            <DropdownMenuPrimitive.Content
+              align="end"
+              sideOffset={4}
+              className="z-50 min-w-[200px] rounded-[14px] border border-line bg-surface p-1.5 shadow-pop min-[820px]:hidden"
             >
-              {label}
-            </NavLink>
-          ))}
-          <div className="flex gap-2 pt-2 border-t mt-2">
-            <Button variant="outline" size="sm" className="flex-1" asChild>
-              <Link to="/login" onClick={() => setOpen(false)}>Log in</Link>
-            </Button>
-            <Button size="sm" className="flex-1" asChild>
-              <Link to="/register" onClick={() => setOpen(false)}>Get Started</Link>
-            </Button>
-          </div>
+              {[...NAV_LINKS, { to: '/login', label: 'Log in' }].map(({ to, label }) => (
+                <DropdownMenuPrimitive.Item key={to} asChild>
+                  <Link
+                    to={to}
+                    aria-current={pathname === to ? 'page' : undefined}
+                    className="flex min-h-11 items-center rounded-[9px] px-3 font-medium outline-none data-highlighted:bg-sunk"
+                  >
+                    {label}
+                  </Link>
+                </DropdownMenuPrimitive.Item>
+              ))}
+            </DropdownMenuPrimitive.Content>
+          </DropdownMenuPrimitive.Root>
         </div>
-      )}
+      </Wrap>
     </header>
   )
 }

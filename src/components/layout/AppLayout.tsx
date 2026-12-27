@@ -1,9 +1,11 @@
-import { useState, useEffect } from 'react'
+import { useEffect } from 'react'
 import { Outlet } from 'react-router-dom'
-import Sidebar from './Sidebar'
-import Navbar from './Navbar'
+import RecordDialogs from '@/components/records/RecordDialogs'
 import { useMe } from '@/hooks/useAuth'
 import { useAuthStore } from '@/store/auth.store'
+import Navbar from './Navbar'
+import Sidebar from './Sidebar'
+import TabBar from './TabBar'
 
 function applyTheme(theme: string | null | undefined) {
   const root = document.documentElement
@@ -16,7 +18,6 @@ function applyTheme(theme: string | null | undefined) {
 }
 
 export default function AppLayout() {
-  const [sidebarOpen, setSidebarOpen] = useState(false)
   const { data: me } = useMe()
   const { setAuth } = useAuthStore()
 
@@ -29,23 +30,16 @@ export default function AppLayout() {
   }, [me?.profile?.theme])
 
   return (
-    <div className="flex flex-col h-screen overflow-hidden bg-background">
-      <Navbar onMenuClick={() => setSidebarOpen((p) => !p)} />
-      <div className="flex flex-1 overflow-hidden relative gap-3 p-3 bg-zinc-100 dark:bg-zinc-900">
-
-        {/* Mobile backdrop */}
-        {sidebarOpen && (
-          <div
-            className="fixed inset-0 z-20 bg-black/40 lg:hidden"
-            onClick={() => setSidebarOpen(false)}
-          />
-        )}
-
-        <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-        <main className="flex-1 overflow-y-auto bg-white dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700 shadow-sm">
+    <div className="flex min-h-screen">
+      <Sidebar />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Navbar />
+        <main className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col gap-4 px-4 pt-5 pb-8 sm:gap-5 sm:px-6 sm:pt-6 sm:pb-10 lg:px-8 lg:pb-12">
           <Outlet />
         </main>
+        <TabBar />
       </div>
+      <RecordDialogs />
     </div>
   )
 }

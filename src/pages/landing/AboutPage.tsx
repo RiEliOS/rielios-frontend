@@ -1,122 +1,98 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, Heart, Target, Shield, Zap } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { Heart, Shield, Target, Zap } from 'lucide-react'
+import { Lede, PageTitle, Section, SectionTitle, Wrap } from '@/components/kit/Section'
+import AppButton from '@/components/kit/AppButton'
+import Tile from '@/components/kit/Tile'
+
+const FACTS = [
+  { label: 'Modules built', value: '6' },
+  { label: 'Free forever', value: '100%' },
+  { label: 'Data ownership', value: 'Yours' },
+]
 
 const VALUES = [
   {
     icon: Heart,
-    color: 'text-rose-600',
-    bg: 'bg-rose-100',
     title: 'Built for real people',
-    desc: 'Not for Wall Street, not for accountants — RiEliOS is designed for everyday people who want clarity over their money and life.',
+    desc: 'Not for Wall Street, not for accountants. RiEliOS is designed for everyday people who want clarity over their money and life.',
   },
   {
     icon: Target,
-    color: 'text-amber-600',
-    bg: 'bg-amber-100',
-    title: 'Goal-first philosophy',
+    title: 'Goals come first',
     desc: 'Your finances should serve your goals, not the other way around. Every feature is built with your ambitions in mind.',
   },
   {
     icon: Shield,
-    color: 'text-blue-600',
-    bg: 'bg-blue-100',
     title: 'Private by design',
-    desc: 'Your data belongs to you. We never sell your information and you remain in full control of everything you share.',
+    desc: 'Your data belongs to you. We never sell your information and you stay in full control of it.',
   },
   {
     icon: Zap,
-    color: 'text-purple-600',
-    bg: 'bg-purple-100',
-    title: 'Simple & fast',
+    title: 'Simple and fast',
     desc: 'We obsess over removing friction. Logging an expense should take seconds, not minutes.',
   },
 ]
 
 export default function AboutPage() {
   return (
-    <div className="flex flex-col">
+    <>
+      <Wrap className="flex flex-col gap-4 pt-16 pb-12">
+        <PageTitle>Money is a tool. The life you want is the point.</PageTitle>
+        <Lede className="max-w-[640px]">
+          RiEliOS was born from a simple frustration: personal finance apps track numbers, but they don’t help you
+          build the life you actually want.
+        </Lede>
+      </Wrap>
 
-      {/* Hero */}
-      <section className="border-b bg-muted/30 py-20 lg:py-28">
-        <div className="max-w-3xl mx-auto px-6 text-center space-y-6">
-          <h1 className="text-4xl lg:text-5xl font-extrabold tracking-tight">
-            About RiEliOS
-          </h1>
-          <p className="text-lg text-muted-foreground leading-relaxed">
-            RiEliOS was born from a simple frustration: personal finance apps track numbers,
-            but they don't help you build the life you actually want. We set out to change that.
+      <Section tone="surface" className="grid gap-x-20 gap-y-10 sm:grid-cols-2">
+        <div className="flex flex-col gap-5 text-[17px] leading-[1.6] text-ink-2">
+          <SectionTitle className="text-ink">The story</SectionTitle>
+          <p>
+            Most finance apps treat money in isolation. They show you a balance, maybe a chart, and call it a day. But
+            money is a tool, not a destination.
+          </p>
+          <p>
+            RiEliOS connects your income, expenses, budgets, savings, investments and personal targets into a single
+            picture. Instead of wondering where your money went, you can see where it is going, and why.
           </p>
         </div>
-      </section>
+        <dl className="self-center">
+          {FACTS.map(({ label, value }) => (
+            <div
+              key={label}
+              className="flex items-center justify-between gap-3 border-t border-line py-[22px] first:border-t-0"
+            >
+              <dt className="text-[17px]">{label}</dt>
+              <dd className="font-display text-[34px] font-bold tracking-[-0.015em] text-brand-text">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </Section>
 
-      {/* Story */}
-      <section className="py-20 lg:py-24">
-        <div className="max-w-4xl mx-auto px-6 grid md:grid-cols-2 gap-12 items-center">
-          <div className="space-y-5">
-            <h2 className="text-3xl font-bold tracking-tight">The story</h2>
-            <p className="text-muted-foreground leading-relaxed">
-              We noticed that most finance apps treat money in isolation — they show you a balance,
-              maybe a chart, and call it a day. But money is a tool, not a destination. The real
-              destination is the life you want to build.
-            </p>
-            <p className="text-muted-foreground leading-relaxed">
-              RiEliOS connects your income, expenses, budgets, savings, investments, and personal
-              goals into a single coherent picture. So instead of wondering where your money went,
-              you can see where it's going — and why.
-            </p>
-          </div>
-          <div className="bg-card border rounded-2xl p-8 space-y-4">
-            {[
-              { label: 'Modules built', value: '6' },
-              { label: 'Free forever', value: '100%' },
-              { label: 'Data ownership', value: 'Yours' },
-            ].map((s) => (
-              <div key={s.label} className="flex items-center justify-between border-b last:border-0 pb-4 last:pb-0">
-                <span className="text-sm text-muted-foreground">{s.label}</span>
-                <span className="text-2xl font-bold text-primary">{s.value}</span>
+      <section className="border-t border-line">
+        <Wrap className="flex flex-col gap-9 py-16 min-[820px]:py-24">
+          <SectionTitle>What we believe in</SectionTitle>
+          <div className="grid gap-x-20 gap-y-8 sm:grid-cols-2">
+            {VALUES.map(({ icon, title, desc }) => (
+              <div key={title} className="flex items-start gap-4">
+                <Tile icon={icon} />
+                <div className="flex min-w-0 flex-col gap-1">
+                  <h3 className="text-lg leading-[1.35] font-semibold">{title}</h3>
+                  <p className="text-ink-2">{desc}</p>
+                </div>
               </div>
             ))}
           </div>
-        </div>
+        </Wrap>
       </section>
 
-      {/* Values */}
-      <section className="border-t bg-muted/30 py-20 lg:py-24">
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <h2 className="text-3xl font-bold tracking-tight">What we believe in</h2>
-          </div>
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {VALUES.map(({ icon: Icon, color, bg, title, desc }) => (
-              <Card key={title}>
-                <CardContent className="p-6 space-y-3">
-                  <div className={`h-10 w-10 rounded-xl ${bg} flex items-center justify-center`}>
-                    <Icon className={`h-5 w-5 ${color}`} />
-                  </div>
-                  <h3 className="font-semibold">{title}</h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed">{desc}</p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* CTA */}
-      <section className="py-20 border-t">
-        <div className="max-w-xl mx-auto px-6 text-center space-y-5">
-          <h2 className="text-2xl font-bold">Ready to get started?</h2>
-          <p className="text-muted-foreground">RiEliOS is free. No cards. No limits. Just you and your goals.</p>
-          <Button size="lg" asChild>
-            <Link to="/register">
-              Create your account <ArrowRight className="ml-2 h-4 w-4" />
-            </Link>
-          </Button>
-        </div>
-      </section>
-
-    </div>
+      <Section tone="panel" className="flex flex-col items-start gap-6">
+        <SectionTitle>Ready to get started?</SectionTitle>
+        <Lede className="text-panel-ink">RiEliOS is free. No cards. No limits. Just you and your goals.</Lede>
+        <AppButton size="lg" asChild>
+          <Link to="/register">Create your account</Link>
+        </AppButton>
+      </Section>
+    </>
   )
 }

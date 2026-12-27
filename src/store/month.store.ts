@@ -4,6 +4,7 @@ interface MonthState {
   selectedMonth: number
   selectedYear: number
   monthLabel: () => string
+  monthName: () => string
   isCurrentMonth: () => boolean
   prevMonth: () => void
   nextMonth: () => void
@@ -22,6 +23,11 @@ export const useMonthStore = create<MonthState>((set, get) => ({
     return new Date(selectedYear, selectedMonth - 1).toLocaleDateString('en-US', {
       month: 'long', year: 'numeric',
     })
+  },
+
+  monthName() {
+    const { selectedMonth, selectedYear } = get()
+    return new Date(selectedYear, selectedMonth - 1).toLocaleDateString('en-US', { month: 'long' })
   },
 
   isCurrentMonth() {

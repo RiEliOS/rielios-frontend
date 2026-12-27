@@ -1,232 +1,173 @@
 import { useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Plus } from 'lucide-react'
+import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { Plus, Pencil, Trash2, Tag, MoreVertical } from 'lucide-react'
-import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu'
-import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { EmptyState } from '@/components/ui/empty-state'
-import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import financeIcon from '@/assets/finance.png'
+import ActionMenu from '@/components/kit/ActionMenu'
+import AppButton from '@/components/kit/AppButton'
+import { Card } from '@/components/kit/Card'
+import DeleteDialog from '@/components/kit/DeleteDialog'
+import { SelectField, TextField } from '@/components/kit/Field'
+import Modal, { ModalActions } from '@/components/kit/Modal'
+import { EmptyState, LoadError, Skeleton } from '@/components/kit/States'
+import { useCategories, useRecordMutation } from '@/hooks/useRecords'
+import { categoryIcon } from '@/lib/category-icon'
 import { financeService } from '@/services/finance.service'
 import type { Category, CategoryType } from '@/types/finance'
 
+const TYPE_LABELS: Record<CategoryType, string> = {
+  expense: 'Expense',
+  income: 'Income',
+  saving: 'Saving',
+  investment: 'Investment',
+}
+
+const SWATCHES = [
+  { name: 'Blue', hex: '#2347D9' },
+  { name: 'Green', hex: '#129377' },
+  { name: 'Orange', hex: '#D9652A' },
+  { name: 'Purple', hex: '#8059D6' },
+  { name: 'Sky', hex: '#2590C7' },
+  { name: 'Gold', hex: '#B08A12' },
+  { name: 'Pink', hex: '#C2477F' },
+  { name: 'Grey', hex: '#5A657D' },
+]
+
+export default function CategoriesTab() {
+  const { data: categories = [], isLoading, isError, refetch } = useCategories()
+  const [form, setForm] = useState<{ category?: Category } | null>(null)
+  const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null)
+  const remove = useRecordMutation({
+    mutationFn: financeService.deleteCategory,
+    success: 'Category deleted',
+    failure: 'The category was not deleted. Please try again.',
+  })
+
+  return (
+    <>
+      {isLoading ? (
+        <Skeleton className="h-96" />
+      ) : isError ? (
+        <LoadError what="Your categories" onRetry={refetch} />
+      ) : categories.length === 0 ? (
+        <EmptyState
+          icon={financeIcon}
+          title="Group your money"
+          description="Categories group what you earn and spend, and give budgets something to measure."
+          action={{ label: 'New category', onClick: () => setForm({}) }}
+        />
+      ) : (
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="min-w-[200px] flex-1 text-ink-2">
+              Categories group your money and give budgets something to measure.
+            </p>
+            <AppButton onClick={() => setForm({})}>
+              <Plus className="size-5" aria-hidden="true" />
+              New category
+            </AppButton>
+          </div>
+          <ul className="grid gap-x-10 sm:grid-cols-2">
+            {categories.map((c) => {
+              const Icon = categoryIcon(c)
+              return (
+                <li
+                  key={c.id}
+                  className="flex items-center gap-3 border-t border-line py-3 first:border-t-0 sm:nth-2:border-t-0"
+                >
+                  <span
+                    className="grid size-10 shrink-0 place-items-center rounded-xl text-white"
+                    style={{ background: c.color ?? '#5A657D' }}
+                  >
+                    <Icon className="size-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold break-words">{c.name}</p>
+                    <p className="text-[13px] text-ink-2">{TYPE_LABELS[c.type]}</p>
+                  </div>
+                  <ActionMenu name={c.name} onEdit={() => setForm({ category: c })} onDelete={() => setDeleting(c)} />
+                </li>
+              )
+            })}
+          </ul>
+        </Card>
+      )}
+
+      <Modal open={!!form} onClose={() => setForm(null)} title={form?.category ? 'Edit category' : 'New category'}>
+        {form && <CategoryForm category={form.category} onClose={() => setForm(null)} />}
+      </Modal>
+      <DeleteDialog target={deleting} mutation={remove} onClose={() => setDeleting(null)} />
+    </>
+  )
+}
+
 const schema = z.object({
-  name: z.string().min(1).max(50),
-  type: z.enum(['income', 'expense', 'saving', 'investment']),
-  color: z.string().optional(),
-  icon: z.string().optional(),
+  name: z.string().min(1, 'Enter a name').max(50, 'Use 50 characters or fewer'),
+  type: z.enum(['expense', 'income', 'saving', 'investment']),
+  color: z.string(),
 })
 type FormData = z.infer<typeof schema>
 
-const TYPE_COLORS: Record<CategoryType, string> = {
-  income: 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400',
-  expense: 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-400',
-  saving: 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-400',
-  investment: 'bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-400',
-}
-
-export default function CategoriesTab() {
-  const qc = useQueryClient()
-  const [open, setOpen] = useState(false)
-  const [editing, setEditing] = useState<Category | null>(null)
-  const [confirmId, setConfirmId] = useState<string | null>(null)
-
-  const { data: categories = [], isLoading } = useQuery({
-    queryKey: ['categories'],
-    queryFn: financeService.getCategories,
-  })
-
-  const { register, handleSubmit, control, reset, formState: { errors } } = useForm<FormData>({
+function CategoryForm({ category, onClose }: { category?: Category; onClose: () => void }) {
+  const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { type: 'expense' },
+    defaultValues: {
+      name: category?.name ?? '',
+      type: category?.type ?? 'expense',
+      color: category ? category.color ?? '' : SWATCHES[0].hex,
+    },
+  })
+  const save = useRecordMutation({
+    mutationFn: ({ name, type, color }: FormData) =>
+      category
+        ? financeService.updateCategory(category.id, { name, color: color || null })
+        : financeService.createCategory({ name, type, color: color || null, icon: null }),
+    success: category ? 'Changes saved' : 'Category added',
+    failure: 'The category was not saved. Please try again.',
   })
 
-  const createMutation = useMutation({
-    mutationFn: financeService.createCategory,
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['categories'] }); closeDialog(); toast.success('Category created') },
-    onError: () => toast.error('Failed to create category'),
-  })
-
-  const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Partial<Category> }) =>
-      financeService.updateCategory(id, data),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['categories'] }); closeDialog(); toast.success('Category updated') },
-    onError: () => toast.error('Failed to update category'),
-  })
-
-  const deleteMutation = useMutation({
-    mutationFn: financeService.deleteCategory,
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['categories'] }); setConfirmId(null); toast.success('Category deleted') },
-    onError: () => toast.error('Failed to delete category'),
-  })
-
-  function openCreate() {
-    setEditing(null)
-    reset({ type: 'expense', name: '', color: '', icon: '' })
-    setOpen(true)
-  }
-
-  function openEdit(cat: Category) {
-    setEditing(cat)
-    reset({ name: cat.name, type: cat.type, color: cat.color ?? '', icon: cat.icon ?? '' })
-    setOpen(true)
-  }
-
-  function closeDialog() {
-    setOpen(false)
-    setEditing(null)
-  }
-
-  function onSubmit(data: FormData) {
-    const payload = { ...data, color: data.color || null, icon: data.icon || null }
-    if (editing) {
-      updateMutation.mutate({ id: editing.id, data: { name: payload.name, color: payload.color, icon: payload.icon } })
-    } else {
-      createMutation.mutate(payload as any)
-    }
-  }
-
-  const isPending = createMutation.isPending || updateMutation.isPending
+  const color = watch('color')
+  // Keep a colour picked before these swatches existed.
+  const saved = category?.color
+  const isCustom = saved && !SWATCHES.some((s) => s.hex.toLowerCase() === saved.toLowerCase())
+  const swatches = isCustom ? [{ name: 'Current colour', hex: saved }, ...SWATCHES] : SWATCHES
 
   return (
-    <div className="space-y-4">
-      <div className="flex justify-end">
-        <Button onClick={openCreate}><Plus className="mr-2 h-4 w-4" />Add Category</Button>
-      </div>
-
-      {isLoading ? (
-        <div className="flex justify-center py-12 text-muted-foreground text-sm">Loading…</div>
-      ) : categories.length === 0 ? (
-        <EmptyState
-          icon={Tag}
-          title="No categories yet"
-          description="Create categories to organise your income and expenses."
-        />
-      ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {categories.map((cat) => (
-            <div key={cat.id} className="bg-white dark:bg-zinc-800 rounded-2xl border border-zinc-200 dark:border-zinc-700 flex items-center justify-between px-4 py-3">
-              <div className="flex items-center gap-3">
-                <div
-                  className="flex h-9 w-9 items-center justify-center rounded-xl shrink-0"
-                  style={{ backgroundColor: cat.color ?? '#e4e4e7' }}
-                >
-                  <Tag className="h-4 w-4 text-white opacity-90" />
-                </div>
-                <div>
-                  <p className="font-semibold text-sm text-zinc-800 dark:text-zinc-200">{cat.name}</p>
-                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${TYPE_COLORS[cat.type]}`}>
-                    {cat.type}
-                  </span>
-                </div>
-              </div>
-              <DropdownMenuPrimitive.Root>
-                <DropdownMenuPrimitive.Trigger asChild>
-                  <Button variant="ghost" size="icon" className="h-8 w-8">
-                    <MoreVertical className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuPrimitive.Trigger>
-                <DropdownMenuPrimitive.Portal>
-                  <DropdownMenuPrimitive.Content
-                    align="end"
-                    sideOffset={4}
-                    className="z-50 min-w-32 rounded-md border bg-popover text-popover-foreground shadow-md p-1 outline-none"
-                    style={{ animationDuration: '0ms' }}
-                  >
-                    <DropdownMenuPrimitive.Item
-                      onSelect={() => openEdit(cat)}
-                      className="flex items-center gap-2 px-3 py-2 text-sm rounded-sm cursor-pointer hover:bg-accent hover:text-accent-foreground outline-none select-none"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      Edit
-                    </DropdownMenuPrimitive.Item>
-                    <DropdownMenuPrimitive.Item
-                      onSelect={() => setConfirmId(cat.id)}
-                      className="flex items-center gap-2 px-3 py-2 text-sm rounded-sm cursor-pointer hover:bg-destructive/10 text-destructive outline-none select-none"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Delete
-                    </DropdownMenuPrimitive.Item>
-                  </DropdownMenuPrimitive.Content>
-                </DropdownMenuPrimitive.Portal>
-              </DropdownMenuPrimitive.Root>
-            </div>
+    <form
+      noValidate
+      onSubmit={handleSubmit((data) => save.mutate(data, { onSuccess: onClose }))}
+      className="flex flex-col gap-4"
+    >
+      <TextField
+        id="categoryName"
+        label="Name"
+        placeholder="For example, groceries"
+        error={errors.name?.message}
+        {...register('name')}
+      />
+      {!category && (
+        <SelectField id="type" label="Type" hint="The type cannot be changed later." {...register('type')}>
+          {Object.entries(TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </SelectField>
+      )}
+      <div role="group" aria-labelledby="colour-label" className="flex flex-col gap-1.5">
+        <span id="colour-label" className="text-sm font-semibold">Colour</span>
+        <div className="flex flex-wrap gap-2">
+          {swatches.map((s) => (
+            <button
+              key={s.hex}
+              type="button"
+              aria-label={s.name}
+              aria-pressed={color.toLowerCase() === s.hex.toLowerCase()}
+              onClick={() => setValue('color', s.hex)}
+              className="size-11 rounded-xl border-[3px] border-surface outline-1 outline-line aria-pressed:outline-3 aria-pressed:outline-brand"
+              style={{ background: s.hex }}
+            />
           ))}
         </div>
-      )}
-
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{editing ? 'Edit Category' : 'New Category'}</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 mt-2">
-            <div className="space-y-1.5">
-              <Label>Name</Label>
-              <Input {...register('name')} placeholder="e.g. Groceries" />
-              {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
-            </div>
-
-            {!editing && (
-              <div className="space-y-1.5">
-                <Label>Type</Label>
-                <Controller
-                  name="type"
-                  control={control}
-                  render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="income">Income</SelectItem>
-                        <SelectItem value="expense">Expense</SelectItem>
-                        <SelectItem value="saving">Saving</SelectItem>
-                        <SelectItem value="investment">Investment</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <Label>Color <span className="text-muted-foreground text-xs">(optional)</span></Label>
-              <Controller
-                name="color"
-                control={control}
-                render={({ field }) => (
-                  <input
-                    type="color"
-                    value={field.value || '#3b82f6'}
-                    onChange={field.onChange}
-                    className="h-10 w-10 rounded border cursor-pointer p-0.5"
-                  />
-                )}
-              />
-            </div>
-
-            <div className="flex gap-3 justify-end pt-2">
-              <Button type="button" variant="outline" onClick={closeDialog}>Cancel</Button>
-              <Button type="submit" disabled={isPending}>
-                {isPending ? 'Saving…' : editing ? 'Save Changes' : 'Create'}
-              </Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
-      <ConfirmDialog
-        open={!!confirmId}
-        title="Delete category?"
-        description="This will permanently remove this category."
-        onConfirm={() => deleteMutation.mutate(confirmId!)}
-        onCancel={() => setConfirmId(null)}
-        isPending={deleteMutation.isPending}
-      />
-    </div>
+      </div>
+      <ModalActions confirmLabel={category ? 'Save changes' : 'Create category'} pending={save.isPending} onCancel={onClose} />
+    </form>
   )
 }

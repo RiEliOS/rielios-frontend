@@ -1,78 +1,111 @@
+import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { LayoutDashboard } from 'lucide-react'
+import { LogOut, PanelLeft } from 'lucide-react'
+import Logo from '@/components/kit/Logo'
+import { useLogout } from '@/hooks/useAuth'
 import { cn } from '@/lib/utils'
-import financeIcon from '@/assets/finance.png'
-import targetsIcon from '@/assets/targets.png'
-import savingsIcon from '@/assets/savings.png'
-import investmentIcon from '@/assets/investment.png'
-import lifeAspectsIcon from '@/assets/lifeaspects.png'
-import reportsIcon from '@/assets/reports.png'
+import { useAuthStore } from '@/store/auth.store'
+import {
+  DASHBOARD, FINANCE, INVESTMENTS, LIFE_ASPECTS, NavIcon, REPORTS, SAVINGS, SETTINGS, TARGETS,
+} from './nav'
+import UserAvatar, { useDisplayName } from './UserAvatar'
 
-type NavItem =
-  | { to: string; icon: React.ElementType; img?: never; imgClass?: never; label: string }
-  | { to: string; img: string; icon?: never; imgClass?: string; label: string }
-
-const navItems: NavItem[] = [
-  { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/finance',   img: financeIcon,       label: 'Finance' },
-  { to: '/targets',   img: targetsIcon, imgClass: 'h-8 w-8', label: 'My Targets' },
-  { to: '/savings',   img: savingsIcon,          label: 'Savings' },
-  { to: '/investments', img: investmentIcon,    label: 'Investments' },
-  { to: '/life-areas',  img: lifeAspectsIcon,   label: 'Life Aspects' },
-  { to: '/reports',   img: reportsIcon,         label: 'Reports' },
+const GROUPS = [
+  { items: [DASHBOARD] },
+  { label: 'Money', items: [FINANCE, SAVINGS, INVESTMENTS] },
+  { label: 'Life', items: [TARGETS, LIFE_ASPECTS] },
+  { label: 'Overview', items: [REPORTS, SETTINGS] },
 ]
 
-interface SidebarProps {
-  open: boolean
-  onClose: () => void
-}
+const COLLAPSED_KEY = 'rielios-sidebar-collapsed'
+const ICON_BUTTON = 'grid size-11 shrink-0 place-items-center rounded-[11px] text-ink-2 hover:bg-sunk hover:text-ink'
 
-export default function Sidebar({ open, onClose }: SidebarProps) {
+/** Desktop navigation. Phones and tablets use TabBar and the More page. */
+export default function Sidebar() {
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === '1')
+  const email = useAuthStore((s) => s.user?.email)
+  const name = useDisplayName()
+  const { mutate: logout, isPending } = useLogout()
+
+  function toggle() {
+    localStorage.setItem(COLLAPSED_KEY, collapsed ? '0' : '1')
+    setCollapsed(!collapsed)
+  }
+
   return (
     <aside
       className={cn(
-        'flex flex-col w-52 shrink-0 bg-white dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700 shadow-sm z-30 transition-transform duration-200 overflow-hidden',
-        'lg:relative lg:translate-x-0 lg:flex lg:top-auto lg:bottom-auto lg:left-auto',
-        'fixed top-17 bottom-3 left-3',
-        open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
+        'sticky top-3.5 my-3.5 ml-3.5 hidden h-[min(calc(100vh-28px),832px)] shrink-0 flex-col gap-3 self-start overflow-y-auto rounded-3xl border border-line bg-surface px-3 pt-4 pb-3 shadow-soft [scrollbar-width:none] lg:flex',
+        collapsed ? 'w-[76px]' : 'w-64',
       )}
     >
-      <nav className="flex-1 overflow-y-auto p-3 space-y-0.5">
-        {navItems.map(({ to, label, ...rest }) => (
-          <NavLink
-            key={to}
-            to={to}
-            onClick={onClose}
-            className={({ isActive }) =>
-              cn(
-                'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all group',
-                isActive
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-700 hover:text-zinc-900 dark:hover:text-zinc-100',
-              )
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <div className={cn(
-                  'flex items-center justify-center rounded-lg shrink-0 transition-colors',
-                  'img' in rest && rest.img
-                    ? isActive ? 'h-9 w-9 bg-white dark:bg-zinc-700 rounded-lg p-0.5' : 'h-9 w-9'
-                    : isActive
-                      ? 'h-8 w-8 bg-white/20 text-white'
-                      : 'h-8 w-8 bg-zinc-100 dark:bg-zinc-700 text-zinc-500 dark:text-zinc-400 group-hover:bg-zinc-200 dark:group-hover:bg-zinc-600 group-hover:text-zinc-700 dark:group-hover:text-zinc-200',
-                )}>
-                  {'img' in rest && rest.img
-                    ? <img src={rest.img} alt={label} className={cn('object-contain mix-blend-multiply dark:mix-blend-normal', isActive ? 'h-7 w-7' : 'h-9 w-9', rest.imgClass)} />
-                    : rest.icon && <rest.icon className="h-4 w-4" />
-                  }
-                </div>
-                <span>{label}</span>
-              </>
+      <div className={cn('flex items-center justify-between gap-2', collapsed ? 'flex-col' : 'pl-2')}>
+        <Logo to="/dashboard" markOnly={collapsed} />
+        <button
+          type="button"
+          aria-label={collapsed ? 'Expand menu' : 'Collapse menu'}
+          aria-expanded={!collapsed}
+          onClick={toggle}
+          className={ICON_BUTTON}
+        >
+          <PanelLeft className="size-5" aria-hidden="true" />
+        </button>
+      </div>
+
+      <nav aria-label="Main" className="flex flex-col gap-1">
+        {GROUPS.map(({ label, items }) => (
+          <div key={label ?? 'top'} className="flex flex-col gap-1">
+            {label && (collapsed
+              ? <div className="mx-2.5 my-[7px] border-t border-line" />
+              : <p className="px-2 pt-3 pb-1 text-[13px] font-medium text-ink-3">{label}</p>
             )}
-          </NavLink>
+            {items.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                title={collapsed ? item.label : undefined}
+                aria-label={item.label}
+                className={({ isActive }) =>
+                  cn(
+                    'flex min-h-[52px] items-center gap-3 rounded-2xl px-1.5',
+                    isActive
+                      ? 'bg-brand font-[650] text-on-brand'
+                      : 'font-medium text-ink-2 hover:bg-sunk hover:text-ink',
+                  )
+                }
+              >
+                <NavIcon item={item} />
+                {!collapsed && item.label}
+              </NavLink>
+            ))}
+          </div>
         ))}
       </nav>
+
+      <div
+        className={cn(
+          'mt-auto flex items-center gap-2.5 border-t border-line pt-2.5',
+          collapsed ? 'flex-col' : 'pr-1 pl-1.5',
+        )}
+      >
+        <UserAvatar />
+        {!collapsed && (
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold">{name}</p>
+            <p className="truncate text-[13px] text-ink-3">{email}</p>
+          </div>
+        )}
+        <button
+          type="button"
+          aria-label="Log out"
+          title="Log out"
+          disabled={isPending}
+          onClick={() => logout()}
+          className={ICON_BUTTON}
+        >
+          <LogOut className="size-5" aria-hidden="true" />
+        </button>
+      </div>
     </aside>
   )
 }

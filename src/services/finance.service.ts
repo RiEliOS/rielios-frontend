@@ -11,7 +11,8 @@ export const financeService = {
   deleteCategory: (id: string) => api.delete(`/finance/categories/${id}`),
 
   // Income
-  getIncome: () => api.get<Income[]>('/finance/income').then((r) => r.data),
+  getIncome: (month: number, year: number) =>
+    api.get<Income[]>('/finance/income', { params: { month, year } }).then((r) => r.data),
   createIncome: (data: Omit<Income, 'id' | 'createdAt'>) =>
     api.post<Income>('/finance/income', data).then((r) => r.data),
   updateIncome: (id: string, data: Partial<Omit<Income, 'id' | 'createdAt'>>) =>
@@ -19,7 +20,8 @@ export const financeService = {
   deleteIncome: (id: string) => api.delete(`/finance/income/${id}`),
 
   // Expenses
-  getExpenses: () => api.get<Expense[]>('/finance/expenses').then((r) => r.data),
+  getExpenses: (month: number, year: number) =>
+    api.get<Expense[]>('/finance/expenses', { params: { month, year } }).then((r) => r.data),
   createExpense: (data: Omit<Expense, 'id' | 'createdAt'>) =>
     api.post<Expense>('/finance/expenses', data).then((r) => r.data),
   updateExpense: (id: string, data: Partial<Omit<Expense, 'id' | 'createdAt'>>) =>

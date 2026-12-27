@@ -1,35 +1,149 @@
 import { useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Plus, Target as TargetIcon, TrendingUp } from 'lucide-react'
+import { useForm } from 'react-hook-form'
+import { Link } from 'react-router-dom'
 import { z } from 'zod'
-import * as PopoverPrimitive from '@radix-ui/react-popover'
-import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu'
-import { Plus, MoreVertical, Pencil, Trash2 } from 'lucide-react'
 import lifeAspectsIcon from '@/assets/lifeaspects.png'
-import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { EmptyState } from '@/components/ui/empty-state'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import ActionMenu from '@/components/kit/ActionMenu'
+import AppButton from '@/components/kit/AppButton'
+import { Card, CardGrid, CardTitle } from '@/components/kit/Card'
+import DeleteDialog from '@/components/kit/DeleteDialog'
+import { TextAreaField, TextField } from '@/components/kit/Field'
+import LinkChip, { LINKED_BOX } from '@/components/kit/LinkChip'
+import Modal, { ModalActions } from '@/components/kit/Modal'
+import PageHeader from '@/components/kit/PageHeader'
+import { EmptyState, LoadError, Skeleton } from '@/components/kit/States'
+import { useInvestments, useLifeAspects, useRecordMutation, useTargets } from '@/hooks/useRecords'
+import { plural } from '@/lib/records'
 import { api } from '@/services/api'
+import type { LifeAspect } from '@/types/records'
 
-interface LifeArea {
-  id: string
-  name: string
-  description: string | null
-  icon: string | null
-  color: string | null
+export default function LifeAreasPage() {
+  const { data: aspects = [], isLoading, isError, refetch } = useLifeAspects()
+  const { data: targets = [] } = useTargets()
+  const { data: investments = [] } = useInvestments()
+  const [form, setForm] = useState<{ aspect?: LifeAspect } | null>(null)
+  const [deleting, setDeleting] = useState<LifeAspect | null>(null)
+  const remove = useRecordMutation({
+    mutationFn: (id: string) => api.delete(`/life-areas/${id}`),
+    success: 'Life aspect deleted',
+    failure: 'The life aspect was not deleted. Please try again.',
+  })
+  const add = () => setForm({})
+
+  return (
+    <>
+      <PageHeader title="Life Aspects" subtitle="The parts of your life your targets and investments belong to">
+        <AppButton onClick={add}>
+          <Plus className="size-5" aria-hidden="true" />
+          New life aspect
+        </AppButton>
+      </PageHeader>
+
+      {isLoading ? (
+        <CardGrid>{[1, 2, 3].map((i) => <Skeleton key={i} className="h-60" />)}</CardGrid>
+      ) : isError ? (
+        <LoadError what="Your life aspects" onRetry={refetch} />
+      ) : aspects.length === 0 ? (
+        <EmptyState
+          icon={lifeAspectsIcon}
+          title="Name the parts of your life"
+          description="Health, career, family. Targets and investments can then belong to one."
+          action={{ label: 'New life aspect', onClick: add }}
+        />
+      ) : (
+        <>
+          <CardGrid>
+            {aspects.map((aspect) => {
+              const links = [
+                ...targets
+                  .filter((t) => t.lifeAreaId === aspect.id)
+                  .map((t) => ({ id: t.id, name: t.title, to: '/targets', icon: TargetIcon })),
+                ...investments
+                  .filter((i) => i.lifeAreaId === aspect.id)
+                  .map((i) => ({ id: i.id, name: i.name, to: '/investments', icon: TrendingUp })),
+              ]
+              return (
+                <Card key={aspect.id}>
+                  <div className="flex items-center gap-3">
+                    <span
+                      aria-hidden="true"
+                      className="grid size-[52px] shrink-0 place-items-center rounded-xl bg-sunk text-[26px] font-semibold text-ink-2"
+                    >
+                      {aspect.icon || aspect.name[0]?.toUpperCase()}
+                    </span>
+                    <CardTitle className="min-w-0 flex-1 break-words">{aspect.name}</CardTitle>
+                    <ActionMenu
+                      name={aspect.name}
+                      onEdit={() => setForm({ aspect })}
+                      onDelete={() => setDeleting(aspect)}
+                    />
+                  </div>
+                  {aspect.description && <p className="break-words text-ink-2">{aspect.description}</p>}
+                  <div className={`${LINKED_BOX} mt-auto gap-1`}>
+                    {links.length === 0 ? (
+                      <p className="text-[13px] text-ink-2">No targets or investments linked yet.</p>
+                    ) : (
+                      <ul>
+                        {links.map((link) => (
+                          <li key={link.id} className="flex min-h-10 items-center">
+                            <LinkChip to={link.to} icon={link.icon} strong>{link.name}</LinkChip>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </Card>
+              )
+            })}
+            <button
+              type="button"
+              onClick={add}
+              className="flex min-h-40 flex-col items-center justify-center gap-4 rounded-[18px] border-2 border-dashed border-field font-semibold text-ink-2 hover:text-ink"
+            >
+              <Plus className="size-5" aria-hidden="true" />
+              New life aspect
+            </button>
+          </CardGrid>
+          <Unlinked
+            noun="target"
+            to="/targets"
+            names={targets.filter((t) => !t.lifeAreaId).map((t) => t.title)}
+          />
+          <Unlinked
+            noun="investment"
+            to="/investments"
+            names={investments.filter((i) => !i.lifeAreaId).map((i) => i.name)}
+          />
+        </>
+      )}
+
+      <Modal open={!!form} onClose={() => setForm(null)} title={form?.aspect ? 'Edit life aspect' : 'New life aspect'}>
+        {form && <LifeAspectForm aspect={form.aspect} onClose={() => setForm(null)} />}
+      </Modal>
+      <DeleteDialog
+        target={deleting}
+        consequence="Linked targets and investments are kept."
+        mutation={remove}
+        onClose={() => setDeleting(null)}
+      />
+    </>
+  )
 }
 
-const schema = z.object({
-  name: z.string().min(1, 'Name is required').max(80),
-  description: z.string().optional(),
-  icon: z.string().optional(),
-})
-type FormData = z.infer<typeof schema>
+function Unlinked({ noun, to, names }: { noun: string; to: string; names: string[] }) {
+  if (names.length === 0) return null
+  const shown = names.slice(0, 3).join(', ')
+  return (
+    <p className="text-[13px] text-ink-2">
+      {plural(names.length, noun)} {names.length === 1 ? 'is' : 'are'} not linked to a life aspect:{' '}
+      <Link to={to} className="text-brand-text underline">
+        {shown}{names.length > 3 && ` and ${names.length - 3} more`}
+      </Link>
+    </p>
+  )
+}
 
 const EMOJIS = [
   '💪','🏋️','🧘','🏃','🚴','🥗','❤️','🧠',
@@ -40,238 +154,103 @@ const EMOJIS = [
   '✈️','🌍','🗺️','🧳','🏖️','🚂','🏕️','🌄',
   '🏠','🌱','🌿','🛋️','🔑','🐾','🌺','🌙',
   '👫','🤝','🗣️','🎉','🎊','🎶','🎨','📸',
+  '🧭','👪','🎵','🚗','🐶','🍎','🏊','⚽',
+  '🎮','📷','🎬','🛠️','💻','🌊','🌳','🌸',
+  '🍳','🍵','🎁','💍','👶','👵','💬','📅',
+  '🏡','🛒','🧾','🩺','💊','🦷','😴','🙏',
+  '🕊️','🧩','🎤','🎭','🧵',
 ]
 
+const schema = z.object({
+  name: z.string().min(1, 'Enter a name').max(80, 'Use 80 characters or fewer'),
+  description: z.string(),
+  icon: z.string(),
+})
+type FormData = z.infer<typeof schema>
 
-export default function LifeAreasPage() {
-  const qc = useQueryClient()
-  const [open, setOpen] = useState(false)
-  const [editing, setEditing] = useState<LifeArea | null>(null)
-  const [confirmId, setConfirmId] = useState<string | null>(null)
-  const [emojiOpen, setEmojiOpen] = useState(false)
-
-  const { data: areas = [], isLoading } = useQuery<LifeArea[]>({
-    queryKey: ['life-areas'],
-    queryFn: () => api.get('/life-areas').then((r) => r.data),
-  })
-
-  const { register, handleSubmit, reset, watch, setValue, formState: { errors } } = useForm<FormData>({
+function LifeAspectForm({ aspect, onClose }: { aspect?: LifeAspect; onClose: () => void }) {
+  const [picking, setPicking] = useState(false)
+  const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { name: '', description: '', icon: '' },
+    defaultValues: { name: aspect?.name ?? '', description: aspect?.description ?? '', icon: aspect?.icon ?? '' },
+  })
+  const icon = watch('icon')
+  const save = useRecordMutation({
+    mutationFn: (data: FormData) => {
+      // Empty fields go as null, so clearing one while editing really clears it.
+      const payload = { name: data.name, description: data.description || null, icon: data.icon || null }
+      return aspect ? api.patch(`/life-areas/${aspect.id}`, payload) : api.post('/life-areas', payload)
+    },
+    success: aspect ? 'Changes saved' : 'Life aspect added',
+    failure: 'The life aspect was not saved. Please try again.',
   })
 
-  const watchedName = watch('name')
-  const watchedIcon = watch('icon')
-
-  const createMutation = useMutation({
-    mutationFn: (data: FormData) => api.post('/life-areas', {
-      name: data.name,
-      description: data.description || undefined,
-      icon: data.icon || undefined,
-    }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['life-areas'] }); closeDialog(); toast.success('Life aspect created') },
-    onError: () => toast.error('Failed to create life aspect'),
-  })
-
-  const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: FormData }) => api.patch(`/life-areas/${id}`, {
-      name: data.name,
-      description: data.description || undefined,
-      icon: data.icon || undefined,
-    }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['life-areas'] }); closeDialog(); toast.success('Life aspect updated') },
-    onError: () => toast.error('Failed to update life aspect'),
-  })
-
-  const deleteMutation = useMutation({
-    mutationFn: (id: string) => api.delete(`/life-areas/${id}`),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['life-areas'] }); setConfirmId(null); toast.success('Life aspect deleted') },
-    onError: () => toast.error('Failed to delete life aspect'),
-  })
-
-  function openCreate() {
-    setEditing(null)
-    reset({ name: '', description: '', icon: '' })
-    setOpen(true)
+  function pick(emoji: string) {
+    setValue('icon', emoji)
+    setPicking(false)
   }
-
-  function openEdit(area: LifeArea) {
-    setEditing(area)
-    reset({ name: area.name, description: area.description ?? '', icon: area.icon ?? '' })
-    setOpen(true)
-  }
-
-  function closeDialog() {
-    setOpen(false)
-    setEditing(null)
-    setEmojiOpen(false)
-  }
-
-  function onSubmit(data: FormData) {
-    if (editing) updateMutation.mutate({ id: editing.id, data })
-    else createMutation.mutate(data)
-  }
-
-  const isPending = createMutation.isPending || updateMutation.isPending
-  const emojiButtonLabel = watchedIcon || watchedName?.[0]?.toUpperCase() || '?'
 
   return (
-    <div className="p-6 lg:p-8 space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-black tracking-tight text-zinc-900 dark:text-zinc-100">Life Aspects</h1>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Organize the key aspects of your life</p>
+    <form
+      noValidate
+      onSubmit={handleSubmit((data) => save.mutate(data, { onSuccess: onClose }))}
+      className="flex flex-col gap-4"
+    >
+      <div className="flex items-start gap-3">
+        <button
+          type="button"
+          aria-label={icon ? `Emoji ${icon}. Choose another` : 'Choose an emoji'}
+          aria-expanded={picking}
+          onClick={() => setPicking(!picking)}
+          className="mt-[27px] grid h-[46px] w-[60px] shrink-0 place-items-center rounded-xl border border-field bg-sunk text-2xl font-semibold text-ink-2"
+        >
+          {icon || watch('name')[0]?.toUpperCase() || '🌱'}
+        </button>
+        <div className="min-w-0 flex-1">
+          <TextField
+            id="aspectName"
+            label="Name"
+            placeholder="For example, family"
+            error={errors.name?.message}
+            {...register('name')}
+          />
         </div>
-        <Button onClick={openCreate}><Plus className="mr-2 h-4 w-4" />New Aspect</Button>
       </div>
-
-      {isLoading ? (
-        <div className="bg-white dark:bg-zinc-800 rounded-2xl border border-zinc-200 dark:border-zinc-700 divide-y divide-zinc-100 dark:divide-zinc-700">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="flex items-center gap-3 px-4 py-3">
-              <div className="h-9 w-9 rounded-xl animate-pulse bg-zinc-100 dark:bg-zinc-700 shrink-0" />
-              <div className="flex-1 h-4 animate-pulse bg-zinc-100 dark:bg-zinc-700 rounded" />
-            </div>
-          ))}
-        </div>
-      ) : areas.length === 0 ? (
-        <EmptyState
-          icon={lifeAspectsIcon}
-          title="No life aspects yet"
-          description="Define the aspects of your life to organize goals and investments."
-        />
-      ) : (
-        <div className="bg-white dark:bg-zinc-800 rounded-2xl border border-zinc-200 dark:border-zinc-700 divide-y divide-zinc-100 dark:divide-zinc-700">
-          {areas.map((area) => (
-            <div key={area.id} className="flex items-center gap-3 px-4 py-3">
-              <div className="h-9 w-9 rounded-xl bg-zinc-100 dark:bg-zinc-700 border border-zinc-200 dark:border-zinc-600 flex items-center justify-center text-sm font-bold shrink-0 select-none">
-                {area.icon || area.name[0]?.toUpperCase()}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">{area.name}</p>
-                {area.description && (
-                  <p className="text-xs text-zinc-400 dark:text-zinc-500 truncate">{area.description}</p>
-                )}
-              </div>
-              <DropdownMenuPrimitive.Root>
-                <DropdownMenuPrimitive.Trigger asChild>
-                  <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0">
-                    <MoreVertical className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuPrimitive.Trigger>
-                <DropdownMenuPrimitive.Portal>
-                  <DropdownMenuPrimitive.Content
-                    align="end"
-                    sideOffset={4}
-                    className="z-50 min-w-32 rounded-md border bg-popover text-popover-foreground shadow-md p-1 outline-none"
-                    style={{ animationDuration: '0ms' }}
-                  >
-                    <DropdownMenuPrimitive.Item
-                      onSelect={() => openEdit(area)}
-                      className="flex items-center gap-2 px-3 py-2 text-sm rounded-sm cursor-pointer hover:bg-accent hover:text-accent-foreground outline-none select-none"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      Edit
-                    </DropdownMenuPrimitive.Item>
-                    <DropdownMenuPrimitive.Item
-                      onSelect={() => setConfirmId(area.id)}
-                      className="flex items-center gap-2 px-3 py-2 text-sm rounded-sm cursor-pointer hover:bg-destructive/10 text-destructive outline-none select-none"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Delete
-                    </DropdownMenuPrimitive.Item>
-                  </DropdownMenuPrimitive.Content>
-                </DropdownMenuPrimitive.Portal>
-              </DropdownMenuPrimitive.Root>
-            </div>
-          ))}
+      {picking && (
+        <div className={LINKED_BOX}>
+          <div className="flex items-center justify-between">
+            <p className="text-[13px] font-semibold">Choose an emoji</p>
+            {icon && (
+              <button type="button" onClick={() => pick('')} className="min-h-8 text-[13px] font-semibold text-brand-text underline">
+                Use the first letter instead
+              </button>
+            )}
+          </div>
+          <div className="grid max-h-[190px] grid-cols-8 gap-0.5 overflow-y-auto">
+            {EMOJIS.map((emoji) => (
+              <button
+                key={emoji}
+                type="button"
+                aria-label={emoji}
+                aria-pressed={icon === emoji}
+                onClick={() => pick(emoji)}
+                className="grid h-11 place-items-center rounded-[11px] text-[22px] hover:bg-sunk focus-visible:-outline-offset-2 aria-pressed:bg-brand-soft"
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
         </div>
       )}
-
-      <ConfirmDialog
-        open={!!confirmId}
-        title="Delete life aspect?"
-        description="This will permanently remove this life aspect."
-        onConfirm={() => deleteMutation.mutate(confirmId!)}
-        onCancel={() => setConfirmId(null)}
-        isPending={deleteMutation.isPending}
+      <TextAreaField
+        id="aspectDescription"
+        label="Description"
+        optional
+        rows={2}
+        placeholder="What does this part of life cover?"
+        {...register('description')}
       />
-
-      <Dialog open={open} onOpenChange={(v) => { if (!v) closeDialog() }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{editing ? 'Edit Life Aspect' : 'New Life Aspect'}</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 mt-2">
-            <div className="space-y-1.5">
-              <Label>Name</Label>
-              <div className="flex rounded-md border border-input overflow-hidden focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background">
-                <PopoverPrimitive.Root open={emojiOpen} onOpenChange={setEmojiOpen}>
-                  <PopoverPrimitive.Trigger asChild>
-                    <button
-                      type="button"
-                      className="w-10 flex items-center justify-center bg-muted border-r border-input text-sm shrink-0 select-none hover:bg-muted/80 transition-colors"
-                      title="Pick an emoji"
-                    >
-                      {emojiButtonLabel}
-                    </button>
-                  </PopoverPrimitive.Trigger>
-                  <PopoverPrimitive.Portal>
-                    <PopoverPrimitive.Content
-                      align="start"
-                      sideOffset={8}
-                      className="z-50 rounded-lg border bg-popover shadow-md p-3 outline-none"
-                    >
-                      <div className="flex items-center justify-between mb-2">
-                        <p className="text-xs text-muted-foreground font-medium">Pick an emoji</p>
-                        {watchedIcon && (
-                          <button
-                            type="button"
-                            onClick={() => { setValue('icon', ''); setEmojiOpen(false) }}
-                            className="text-xs text-muted-foreground hover:text-foreground"
-                          >
-                            Clear
-                          </button>
-                        )}
-                      </div>
-                      <div className="grid grid-cols-8 gap-0.5">
-                        {EMOJIS.map((e) => (
-                          <button
-                            key={e}
-                            type="button"
-                            onClick={() => { setValue('icon', e); setEmojiOpen(false) }}
-                            className={`h-8 w-8 text-base flex items-center justify-center rounded hover:bg-accent transition-colors ${watchedIcon === e ? 'bg-accent' : ''}`}
-                          >
-                            {e}
-                          </button>
-                        ))}
-                      </div>
-                    </PopoverPrimitive.Content>
-                  </PopoverPrimitive.Portal>
-                </PopoverPrimitive.Root>
-                <input
-                  {...register('name')}
-                  placeholder="e.g. Health & Fitness"
-                  className="flex-1 min-w-0 px-3 py-2 text-sm bg-background outline-none placeholder:text-muted-foreground"
-                />
-              </div>
-              {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Description <span className="text-muted-foreground text-xs">(optional)</span></Label>
-              <Textarea {...register('description')} placeholder="What does this life aspect cover?" rows={2} />
-            </div>
-
-            <div className="flex gap-3 justify-end pt-2">
-              <Button type="button" variant="outline" onClick={closeDialog}>Cancel</Button>
-              <Button type="submit" disabled={isPending}>
-                {isPending ? 'Saving…' : editing ? 'Save Changes' : 'Create Area'}
-              </Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
-    </div>
+      <ModalActions confirmLabel={aspect ? 'Save changes' : 'Create life aspect'} pending={save.isPending} onCancel={onClose} />
+    </form>
   )
 }
