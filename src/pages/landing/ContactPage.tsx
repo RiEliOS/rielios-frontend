@@ -8,7 +8,7 @@ import Tile from '@/components/kit/Tile'
 export default function ContactPage() {
   const [sent, setSent] = useState(false)
 
-  // TODO: there is no contact endpoint yet, so the message is not delivered anywhere.
+  // TODO: hidden (no route or nav link) until messages are delivered and the address below is a real inbox.
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setSent(true)

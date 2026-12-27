@@ -13,7 +13,6 @@ import ResetPasswordPage from '@/pages/auth/ResetPasswordPage'
 import LandingPage from '@/pages/landing/LandingPage'
 import AboutPage from '@/pages/landing/AboutPage'
 import PricingPage from '@/pages/landing/PricingPage'
-import ContactPage from '@/pages/landing/ContactPage'
 import MorePage from '@/pages/more/MorePage'
 import ScrollToTop from '@/components/layout/ScrollToTop'
 import DashboardPage from '@/pages/dashboard/DashboardPage'
@@ -60,7 +59,6 @@ export default function App() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/pricing" element={<PricingPage />} />
-          <Route path="/contact" element={<ContactPage />} />
         </Route>
 
         {/* Auth routes */}

@@ -98,7 +98,7 @@ rielios-frontend/
 │   │   └── ui/                      # Base inputs and avatar that the kit builds on
 │   │
 │   ├── pages/
-│   │   ├── landing/                 # Landing, About, Pricing, Contact
+│   │   ├── landing/                 # Landing, About, Pricing (Contact is hidden)
 │   │   ├── auth/                    # Login, Register, Forgot/Reset password
 │   │   ├── dashboard/               # DashboardPage — cash, spending chart, budgets, latest records
 │   │   ├── finance/
@@ -155,7 +155,6 @@ rielios-frontend/
 | `/` | LandingPage | Marketing home page |
 | `/about` | AboutPage | About RiEliOS |
 | `/pricing` | PricingPage | Pricing |
-| `/contact` | ContactPage | Contact form (display only: messages are not sent yet) |
 | `/login` | LoginPage | Email + password login |
 | `/register` | RegisterPage | New account creation |
 | `/forgot-password` | ForgotPasswordPage | Request password reset email |

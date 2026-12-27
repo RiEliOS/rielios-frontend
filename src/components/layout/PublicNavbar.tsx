@@ -10,7 +10,6 @@ const NAV_LINKS = [
   { to: '/', label: 'Home', end: true },
   { to: '/about', label: 'About' },
   { to: '/pricing', label: 'Pricing' },
-  { to: '/contact', label: 'Contact' },
 ]
 
 const NAV_ITEM = 'inline-flex min-h-11 items-center rounded-[10px] px-3.5 transition-colors'
